@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Manager Dashboard — MealLink</title>
+  <link rel="stylesheet" href="/css/styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="container topbar-inner" style="max-width:none; padding:0 24px;">
+      <div id="brand-mount"></div>
+      <div class="nav-actions">
+        <a href="/" class="btn btn-outline btn-sm">Public Menu</a>
+        <select id="month-picker" class="form-control" style="width:auto; padding:6px 12px; border-radius:999px;" onchange="changeMonth(this.value)">
+          <option value="2026-12" selected>December 2026</option>
+          <option value="2026-11">November 2026</option>
+        </select>
+        <button type="button" class="btn btn-danger btn-sm" onclick="API.logout()">Logout</button>
+      </div>
+    </div>
+  </header>
+
+  <div class="dash-shell">
+    <aside class="dash-sidebar">
+      <div class="sidebar-role-card">
+        <strong id="sidebar-user-name">Restaurant Manager</strong>
+        <span id="sidebar-user-meta">Kitchen Management</span>
+      </div>
+      <button type="button" class="side-btn active" data-tab="overview" onclick="switchTab('overview')">Overview</button>
+      <button type="button" class="side-btn" data-tab="plans" onclick="switchTab('plans')">Monthly Plans</button>
+      <button type="button" class="side-btn" data-tab="dishes" onclick="switchTab('dishes')">Dishes &amp; Allergens</button>
+      <button type="button" class="side-btn" data-tab="menus" onclick="switchTab('menus')">Daily Menus &amp; Cutoffs</button>
+      <button type="button" class="side-btn" data-tab="ingredients" onclick="switchTab('ingredients')">Ingredients &amp; Prep</button>
+      <button type="button" class="side-btn" data-tab="subscriptions" onclick="switchTab('subscriptions')">Subscriptions &amp; Bookings</button>
+      <button type="button" class="side-btn" data-tab="invoices" onclick="switchTab('invoices')">Invoices &amp; Adjustments</button>
+      <button type="button" class="side-btn" data-tab="quality" onclick="switchTab('quality')">Quality &amp; Feedback</button>
+      <button type="button" class="side-btn" data-tab="preferences" onclick="switchTab('preferences')">Customer Preferences</button>
+    </aside>
+
+    <main class="dash-main" id="mgr-main">
+      <div class="empty-state">Loading manager dashboard...</div>
+    </main>
+  </div>
+
+  <script src="/js/api.js"></script>
+  <script src="/js/components.js"></script>
+  <script src="/js/manager.js"></script>
+</body>
+</html>

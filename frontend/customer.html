@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Customer Dashboard — MealLink</title>
+  <link rel="stylesheet" href="/css/styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="container topbar-inner" style="max-width:none; padding:0 24px;">
+      <div id="brand-mount"></div>
+      <div class="nav-actions">
+        <a href="/" class="btn btn-outline btn-sm">Browse Menu</a>
+        <select id="month-picker" class="form-control" style="width:auto; padding:6px 12px; border-radius:999px;" onchange="changeMonth(this.value)">
+          <option value="2026-12" selected>December 2026</option>
+          <option value="2026-11">November 2026</option>
+        </select>
+        <button type="button" class="btn btn-danger btn-sm" onclick="API.logout()">Logout</button>
+      </div>
+    </div>
+  </header>
+
+  <div class="dash-shell">
+    <aside class="dash-sidebar">
+      <div class="sidebar-role-card">
+        <strong id="sidebar-user-name">Customer</strong>
+        <span id="sidebar-user-meta">Hostel Resident</span>
+      </div>
+      <button type="button" class="side-btn active" data-tab="overview" onclick="switchTab('overview')">Overview</button>
+      <button type="button" class="side-btn" data-tab="calendar" onclick="switchTab('calendar')">Monthly Calendar</button>
+      <button type="button" class="side-btn" data-tab="plans" onclick="switchTab('plans')">Meal Plans</button>
+      <button type="button" class="side-btn" data-tab="budget" onclick="switchTab('budget')">Budget &amp; Expenses</button>
+      <button type="button" class="side-btn" data-tab="consumption" onclick="switchTab('consumption')">Consumption Log</button>
+      <button type="button" class="side-btn" data-tab="invoices" onclick="switchTab('invoices')">Payments &amp; Invoices</button>
+      <button type="button" class="side-btn" data-tab="preferences" onclick="switchTab('preferences')">Preferences &amp; Allergies</button>
+      <button type="button" class="side-btn" data-tab="notifications" onclick="switchTab('notifications')">
+        Notifications <span class="badge badge-danger" id="notif-badge" style="display:none;">0</span>
+      </button>
+    </aside>
+
+    <main class="dash-main" id="cust-main">
+      <div class="empty-state">Loading your MealLink workspace...</div>
+    </main>
+  </div>
+
+  <script src="/js/api.js"></script>
+  <script src="/js/components.js"></script>
+  <script src="/js/customer.js"></script>
+</body>
+</html>

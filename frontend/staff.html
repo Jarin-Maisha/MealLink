@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Staff Kitchen Dashboard — MealLink</title>
+  <link rel="stylesheet" href="/css/styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="container topbar-inner" style="max-width:none; padding:0 24px;">
+      <div id="brand-mount"></div>
+      <div class="nav-actions">
+        <a href="/" class="btn btn-outline btn-sm">Public Menu</a>
+        <input type="date" id="staff-date-picker" class="form-control" value="2026-12-23" style="width:auto; padding:6px 12px; border-radius:999px;" onchange="changeDate(this.value)">
+        <button type="button" class="btn btn-danger btn-sm" onclick="API.logout()">Logout</button>
+      </div>
+    </div>
+  </header>
+
+  <div class="dash-shell">
+    <aside class="dash-sidebar">
+      <div class="sidebar-role-card">
+        <strong id="sidebar-user-name">Kitchen Staff</strong>
+        <span id="sidebar-user-meta">Daily Operations</span>
+      </div>
+      <button type="button" class="side-btn active" data-tab="prep" onclick="switchTab('prep')">Preparation List</button>
+      <button type="button" class="side-btn" data-tab="deliveries" onclick="switchTab('deliveries')">Delivery Confirmations</button>
+      <button type="button" class="side-btn" data-tab="issues" onclick="switchTab('issues')">Reported Meal Issues</button>
+    </aside>
+
+    <main class="dash-main" id="staff-main">
+      <div class="empty-state">Loading staff workspace...</div>
+    </main>
+  </div>
+
+  <script src="/js/api.js"></script>
+  <script src="/js/components.js"></script>
+  <script src="/js/staff.js"></script>
+</body>
+</html>
