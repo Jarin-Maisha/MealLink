@@ -15,8 +15,11 @@ class RegisterRequest(BaseModel):
 
 
 class LoginRequest(BaseModel):
-    email: str
-    password: str
+    full_name: str = Field(..., min_length=1, max_length=120)
+    email: str = Field(..., min_length=3, max_length=160)
+    role: str = Field(default="customer", pattern="^(customer|manager|staff)$")
+    restaurant_id: Optional[int] = 1
+    password: Optional[str] = None
 
 
 class ProfileUpdateRequest(BaseModel):

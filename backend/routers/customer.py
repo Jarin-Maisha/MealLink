@@ -32,10 +32,10 @@ def maybe_create_budget_notification(customer_id: int, user_id: int, subscriptio
     pct = fin["budget_used_pct"] or 0
     if pct >= 100:
         title = "Monthly Budget Exceeded"
-        msg = f"You have spent ${fin['total_spent']:.2f} of your ${cap:.2f} {fin['month_year']} budget ({pct:.1f}%)."
+        msg = f"You have spent ৳{fin['total_spent']:,.0f} of your ৳{cap:,.0f} {fin['month_year']} budget ({pct:.1f}%)."
     elif pct >= 80:
         title = "Approaching Monthly Budget"
-        msg = f"You have used {pct:.1f}% of your ${cap:.2f} {fin['month_year']} budget (${fin['remaining_budget']:.2f} remaining)."
+        msg = f"You have used {pct:.1f}% of your ৳{cap:,.0f} {fin['month_year']} budget (৳{fin['remaining_budget']:,.0f} remaining)."
     else:
         return None
 
@@ -197,7 +197,7 @@ def create_subscription(
         (
             cid,
             user["user_id"],
-            f"Subscribed to {plan['plan_name']} for {payload.month_year} (budget ${payload.monthly_budget:.2f}).",
+            f"Subscribed to {plan['plan_name']} for {payload.month_year} (budget ৳{payload.monthly_budget:,.0f}).",
         ),
     )
     sub = fetch_one("SELECT * FROM v_subscription_financials WHERE subscription_id = %s", (sub_id,))
@@ -775,7 +775,7 @@ def make_payment(
         if payload.amount > remaining + 0.001:
             raise HTTPException(
                 status_code=400,
-                detail=f"Payment (${payload.amount:.2f}) exceeds outstanding balance (${remaining:.2f}).",
+                detail=f"Payment (৳{payload.amount:,.2f}) exceeds outstanding balance (৳{remaining:,.2f}).",
             )
 
         txn_ref = payload.transaction_ref or f"TXN-{datetime.now().strftime('%Y%m')}-{secrets.token_hex(3).upper()}"
@@ -800,7 +800,7 @@ def make_payment(
             (
                 cid,
                 user["user_id"],
-                f"Received ${payload.amount:.2f} for Invoice #{payload.invoice_id} (Receipt {receipt_no}). Remaining: ${new_balance:.2f}.",
+                f"Received ৳{payload.amount:,.2f} for Invoice #{payload.invoice_id} (Receipt {receipt_no}). Remaining: ৳{new_balance:,.2f}.",
             ),
         )
 

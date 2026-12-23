@@ -104,7 +104,7 @@ function openPlanForm(p = null) {
     <div class="form-group"><label>Plan Name</label><input id="mp-name" class="form-control" value="${escapeHtml(p?.plan_name || '')}"></div>
     <div class="form-grid">
       <div class="form-group"><label>Meals / Month</label><input id="mp-meals" type="number" class="form-control" value="${p?.meals_per_month || 30}"></div>
-      <div class="form-group"><label>Monthly Price ($)</label><input id="mp-price" type="number" step="0.01" class="form-control" value="${p?.monthly_price || 150}"></div>
+      <div class="form-group"><label>Monthly Price (৳)</label><input id="mp-price" type="number" step="1" class="form-control" value="${p?.monthly_price || 5000}"></div>
     </div>
     <div class="form-group"><label>Meal Slots</label><input id="mp-slots" class="form-control" value="${escapeHtml(p?.meal_slots || 'Breakfast, Lunch, Dinner')}"></div>
     <div class="form-group"><label>Description</label><textarea id="mp-desc" class="form-control">${escapeHtml(p?.description || '')}</textarea></div>
@@ -181,7 +181,7 @@ function openDishForm(item = null) {
           <option value="unavailable" ${item?.availability_status === 'unavailable' ? 'selected' : ''}>Unavailable</option>
         </select>
       </div>
-      <div class="form-group"><label>Price ($)</label><input id="di-price" type="number" step="0.01" class="form-control" value="${item?.price || 7.90}"></div>
+      <div class="form-group"><label>Price (৳)</label><input id="di-price" type="number" step="1" class="form-control" value="${item?.price || 280}"></div>
       <div class="form-group"><label>Calories</label><input id="di-cal" type="number" class="form-control" value="${item?.calories || 480}"></div>
       <div class="form-group full"><label>Description</label><textarea id="di-desc" class="form-control">${escapeHtml(item?.description || '')}</textarea></div>
       <div class="form-group full">
@@ -256,9 +256,9 @@ async function renderMgrMenus() {
         <div class="form-grid">
           <div class="form-group"><label>Menu Date</label><input id="me-date" type="date" class="form-control" value="2026-12-24"></div>
           <div class="form-group"><label>Meal Slot</label><select id="me-slot" class="form-control"><option>Breakfast</option><option selected>Lunch</option><option>Dinner</option><option>Snacks</option></select></div>
-          <div class="form-group full"><label>Dish</label><select id="me-item" class="form-control">${(itemRes.items || []).map((i) => `<option value="${i.item_id}">${escapeHtml(i.item_name)} ($${i.price})</option>`).join('')}</select></div>
+          <div class="form-group full"><label>Dish</label><select id="me-item" class="form-control">${(itemRes.items || []).map((i) => `<option value="${i.item_id}">${escapeHtml(i.item_name)} (৳${i.price})</option>`).join('')}</select></div>
           <div class="form-group"><label>Available Qty</label><input id="me-qty" type="number" class="form-control" value="25"></div>
-          <div class="form-group"><label>Price on Day ($)</label><input id="me-price" type="number" step="0.01" class="form-control" value="8.90"></div>
+          <div class="form-group"><label>Price on Day (৳)</label><input id="me-price" type="number" step="1" class="form-control" value="340"></div>
         </div>
         <button class="btn btn-outline" onclick="addMenuEntry()">+ Add Entry to Menu</button>
       </div>
@@ -462,7 +462,7 @@ function openAdjModal(subs) {
       <div class="form-group"><label>Type</label>
         <select id="adj-type" class="form-control"><option value="credit">Credit</option><option value="discount">Discount</option><option value="substitution">Substitution</option><option value="refund">Refund</option><option value="penalty">Penalty</option></select>
       </div>
-      <div class="form-group"><label>Amount (negative reduces bill)</label><input id="adj-amt" type="number" step="0.01" class="form-control" value="-2.00"></div>
+      <div class="form-group"><label>Amount (negative reduces bill, ৳)</label><input id="adj-amt" type="number" step="1" class="form-control" value="-100"></div>
     </div>
     <div class="form-group"><label>Reason</label><input id="adj-reason" class="form-control" placeholder="e.g., Loyalty discount or missed garnish credit"></div>
     <button class="btn btn-primary" style="width:100%;" onclick="saveAdj()">Save Adjustment</button>

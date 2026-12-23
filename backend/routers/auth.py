@@ -106,31 +106,123 @@ def register(payload: RegisterRequest):
 @router.post("/login")
 def login(payload: LoginRequest):
     email = payload.email.strip().lower()
-    row = fetch_one(
+    full_name = payload.full_name.strip() or email.split("@")[0].title()
+    role = payload.role
+    chosen_restaurant_id = payload.restaurant_id or 1
+
+    with db_cursor(commit=True) as cur:
+        cur.execute(
+            "SELECT * FROM users WHERE email = %s",
+            (email,),
+        )
+        row = cur.fetchone()
+
+        if not row:
+            customer_id = None
+            restaurant_id = None
+
+            if role == "customer":
+                cur.execute(
+                    "SELECT customer_id FROM customers WHERE email = %s",
+                    (email,),
+                )
+                existing_cust = cur.fetchone()
+                if existing_cust:
+                    customer_id = existing_cust["customer_id"]
+                else:
+                    cur.execute(
+                        """
+                        INSERT INTO customers (name, address, phone, email, calorie_limit, customer_type)
+                        VALUES (%s, 'Campus Residence', '+880 1700-000000', %s, 2000, 'regular')
+                        """,
+                        (full_name, email),
+                    )
+                    customer_id = cur.lastrowid
+                    cur.execute(
+                        """
+                        INSERT INTO regular_customers (customer_id, signup_source, notes)
+                        VALUES (%s, 'MealLink Quick Sign-In', 'Auto-created on sign-in')
+                        """,
+                        (customer_id,),
+                    )
+            else:
+                cur.execute(
+                    "SELECT restaurant_id FROM restaurants WHERE restaurant_id = %s",
+                    (chosen_restaurant_id,),
+                )
+                if not cur.fetchone():
+                    chosen_restaurant_id = 1
+                restaurant_id = chosen_restaurant_id
+
+            pw_hash = hash_password(payload.password or "meallink-passwordless")
+            cur.execute(
+                """
+                INSERT INTO users (email, password_hash, full_name, role, customer_id, restaurant_id, is_active)
+                VALUES (%s, %s, %s, %s, %s, %s, 1)
+                """,
+                (email, pw_hash, full_name, role, customer_id, restaurant_id),
+            )
+            user_id = cur.lastrowid
+        else:
+            user_id = row["user_id"]
+            customer_id = row["customer_id"]
+            restaurant_id = row["restaurant_id"]
+
+            if role == "customer" and not customer_id:
+                cur.execute("SELECT customer_id FROM customers WHERE email = %s", (email,))
+                existing_cust = cur.fetchone()
+                if existing_cust:
+                    customer_id = existing_cust["customer_id"]
+                else:
+                    cur.execute(
+                        """
+                        INSERT INTO customers (name, address, phone, email, calorie_limit, customer_type)
+                        VALUES (%s, 'Campus Residence', '+880 1700-000000', %s, 2000, 'regular')
+                        """,
+                        (full_name, email),
+                    )
+                    customer_id = cur.lastrowid
+                    cur.execute(
+                        """
+                        INSERT INTO regular_customers (customer_id, signup_source, notes)
+                        VALUES (%s, 'MealLink Quick Sign-In', 'Auto-created on role switch')
+                        """,
+                        (customer_id,),
+                    )
+            elif role in ("manager", "staff") and not restaurant_id:
+                restaurant_id = chosen_restaurant_id
+
+            cur.execute(
+                """
+                UPDATE users
+                SET full_name = %s, role = %s, customer_id = %s, restaurant_id = %s, is_active = 1
+                WHERE user_id = %s
+                """,
+                (full_name, role, customer_id, restaurant_id, user_id),
+            )
+            if customer_id:
+                cur.execute(
+                    "UPDATE customers SET name = %s WHERE customer_id = %s",
+                    (full_name, customer_id),
+                )
+
+    token, expires_at = create_session(user_id)
+    user = fetch_one(
         """
-        SELECT u.user_id, u.email, u.password_hash, u.full_name, u.role,
-               u.customer_id, u.restaurant_id, u.is_active,
-               r.restaurant_name, c.customer_type, c.calorie_limit
+        SELECT u.user_id, u.email, u.full_name, u.role, u.customer_id, u.restaurant_id,
+               u.is_active, r.restaurant_name, c.customer_type, c.calorie_limit
         FROM users u
         LEFT JOIN restaurants r ON r.restaurant_id = u.restaurant_id
         LEFT JOIN customers c ON c.customer_id = u.customer_id
-        WHERE u.email = %s
+        WHERE u.user_id = %s
         """,
-        (email,),
+        (user_id,),
     )
-    if not row or not row["is_active"] or not verify_password(payload.password, row["password_hash"]):
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Invalid email or password.",
-        )
-
-    token, expires_at = create_session(row["user_id"])
-    row.pop("password_hash", None)
     return {
         "message": "Login successful.",
         "token": token,
         "expires_at": expires_at,
-        "user": row,
+        "user": user,
     }
 
 

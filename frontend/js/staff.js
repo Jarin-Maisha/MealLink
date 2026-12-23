@@ -158,7 +158,7 @@ function renderDeliveries() {
   const rows = staffCache.deliveries || [];
   main.innerHTML = `
     <div class="dash-header">
-      <div><h1>Delivery &amp; Collection Confirmations (${staffDate})</h1><p>Missed meals are automatically charged $0.00.</p></div>
+      <div><h1>Delivery &amp; Collection Confirmations (${staffDate})</h1><p>Missed meals are automatically charged ৳0.</p></div>
     </div>
     <div class="table-wrap">
       <table>
@@ -192,7 +192,7 @@ function openConfirmModal(d) {
           <option value="delivered">Delivered</option>
           <option value="collected">Collected</option>
           <option value="partial">Partial</option>
-          <option value="missed">Missed ($0 charged)</option>
+          <option value="missed">Missed (৳0 charged)</option>
         </select>
       </div>
       <div class="form-group"><label>Qty Received</label><input id="cd-qty" type="number" class="form-control" value="${d.quantity}" min="0" max="${d.quantity}"></div>

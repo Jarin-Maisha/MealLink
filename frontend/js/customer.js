@@ -107,7 +107,7 @@ async function renderOverview() {
         <div class="kpi-card">
           <div class="kpi-label">Delivered</div>
           <div class="kpi-value" style="color:var(--bbq);">${c.delivered_count || 0}</div>
-          <div class="kpi-sub">${c.missed_count || 0} missed ($0 charged)</div>
+          <div class="kpi-sub">${c.missed_count || 0} missed (৳0 charged)</div>
         </div>
       </div>
 
@@ -452,7 +452,7 @@ function openSubscribeModal(planId, planName, defaultPrice) {
       <input type="text" id="sub-month" class="form-control" value="${currentMonth}" placeholder="YYYY-MM">
     </div>
     <div class="form-group">
-      <label>Your Monthly Meal Budget ($)</label>
+      <label>Your Monthly Meal Budget (৳)</label>
       <input type="number" id="sub-budget" class="form-control" value="${defaultPrice}" step="1" min="10">
     </div>
     <div class="form-group">
@@ -509,7 +509,7 @@ async function renderBudget() {
         <h3 style="margin-bottom:12px;">Update Your Monthly Budget Target</h3>
         <div style="display:flex; gap:12px; flex-wrap:wrap; align-items:flex-end;">
           <div class="form-group" style="margin:0; min-width:180px;">
-            <label>New Monthly Budget ($)</label>
+            <label>New Monthly Budget (৳)</label>
             <input type="number" id="edit-budget" class="form-control" value="${s.monthly_budget}" min="5" step="1">
           </div>
           <div class="form-group" style="margin:0; flex:1; min-width:220px;">
@@ -710,7 +710,7 @@ function openPayModal(invoiceId, balance) {
   openModal(`Pay Invoice #${invoiceId}`, `
     <p style="margin-bottom:14px; color:var(--text-muted);">Outstanding Balance: <strong style="color:var(--text-dark);">${fmtMoney(balance)}</strong></p>
     <div class="form-group">
-      <label>Amount to Pay ($) — full or partial</label>
+      <label>Amount to Pay (৳) — full or partial</label>
       <input type="number" id="pay-amount" class="form-control" value="${balance.toFixed(2)}" step="0.01" min="0.01" max="${balance.toFixed(2)}">
     </div>
     <div class="form-group">

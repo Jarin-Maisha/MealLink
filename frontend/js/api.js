@@ -167,7 +167,11 @@ function escapeHtml(str) {
 
 function fmtMoney(v) {
   const num = Number(v || 0);
-  return `$${num.toFixed(2)}`;
+  const hasDecimals = Math.abs(num % 1) > 0.004;
+  return `৳${num.toLocaleString('en-US', {
+    minimumFractionDigits: hasDecimals ? 2 : 0,
+    maximumFractionDigits: 2,
+  })}`;
 }
 
 /* Cart storage shared between Landing & Customer Dashboard */

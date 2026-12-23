@@ -178,7 +178,7 @@ function renderCartItems() {
   const mount = document.getElementById('cart-items');
   if (!list.length) {
     mount.innerHTML = '<div class="empty-state">Your cart is empty. Add a dish to start planning!</div>';
-    document.getElementById('cart-total').textContent = '$0.00';
+    document.getElementById('cart-total').textContent = '৳0';
     return;
   }
   let total = 0;

@@ -54,15 +54,9 @@ Open:
 - **API Docs (Swagger):** http://127.0.0.1:8000/docs
 - **Health Check:** http://127.0.0.1:8000/api/health
 
-## Demo Login Accounts
+## Sign In
 
-| Role | Email | Password |
-| :--- | :--- | :--- |
-| Customer (Gold Member, Shellfish allergy) | `amina@meallink.edu` | `customer123` |
-| Customer (Silver Member, Vegetarian & Lactose-Free) | `rafiq@meallink.edu` | `customer123` |
-| Customer (Regular) | `nadia@meallink.edu` | `customer123` |
-| Restaurant Manager (Coral Harbor Kitchen) | `manager@meallink.edu` | `manager123` |
-| Restaurant Staff (Coral Harbor Kitchen) | `staff@meallink.edu` | `staff123` |
+No saved credentials or password required — open `/auth.html`, enter any **Full Name** and **Email**, select your role (**Customer**, **Restaurant Manager**, or **Restaurant Staff**), and sign in. New emails are automatically added to MariaDB (`users` and `customers` for customers) and assigned a live session token.
 
 ## Implemented Features (All 9 Core + Extension)
 
@@ -73,7 +67,7 @@ Open:
 4. **Monthly Payment Management** — Dynamic monthly invoices, full & partial payments, transaction refs, digital receipts, payment reminders.
 5. **Daily Food Consumption Records** — Tracks received meals only, calories, dish breakdown, monthly summary.
 6. **Restaurant Food Preparation Management** — Raw ingredient forecasting, prepared/served/actual/leftover tracking, derived `wasted_qty`.
-7. **Meal Confirmation and Tracking** — Confirm delivered/collected/partial/missed ($0 charged for missed), substitutions & adjustments.
+7. **Meal Confirmation and Tracking** — Confirm delivered/collected/partial/missed (৳0 charged for missed), substitutions & adjustments.
 
 ### Extension Features
 8. **Meal Preferences and Personalization** — Multivalued diet restrictions, M:N allergies with severity, favorite/avoid dishes, pre-booking allergen conflict warnings.

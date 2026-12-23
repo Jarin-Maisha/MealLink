@@ -235,7 +235,7 @@ def confirm_delivery(
         )
 
     return {
-        "message": f"Meal marked as '{payload.confirmation_status}'. Charged: ${actual_cost:.2f}.",
+        "message": f"Meal marked as '{payload.confirmation_status}'. Charged: ৳{actual_cost:,.0f}.",
         "record_id": record_id,
         "actual_cost": actual_cost,
     }
