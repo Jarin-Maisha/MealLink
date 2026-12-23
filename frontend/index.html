@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>MealLink — Your Meals, Your Budget, Your Way.</title>
+  <link rel="stylesheet" href="/css/styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="container topbar-inner">
+      <div id="brand-mount"></div>
+      <nav class="nav-links">
+        <a href="#dishes" class="nav-link active">Menus</a>
+        <a href="#plans" class="nav-link">Monthly Plans</a>
+        <a href="#restaurants" class="nav-link">Restaurants</a>
+      </nav>
+      <div class="nav-actions" id="nav-actions">
+        <button type="button" class="btn btn-outline btn-sm" onclick="openCartDrawer()">
+          Cart (<span data-cart-count>0</span>)
+        </button>
+        <a href="/auth.html" class="btn btn-primary btn-sm" id="nav-auth-btn">Login / Register</a>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <!-- Hero Section -->
+    <section class="hero">
+      <div class="container hero-grid">
+        <div>
+          <span class="eyebrow">Hostel &amp; Dormitory Monthly Dining</span>
+          <h1>
+            Fresh <span class="hl-seafood">coastal</span>,
+            <span class="hl-veg">garden</span> &amp;
+            <span class="hl-bbq">smoky</span> meals — planned around you.
+          </h1>
+          <p class="hero-lead">
+            <strong>Your Meals, Your Budget, Your Way.</strong> Subscribe to flexible monthly meal plans, schedule daily dishes on an interactive calendar, track actual consumption, and keep your food budget effortless.
+          </p>
+          <div class="hero-cta">
+            <a href="/auth.html?tab=register" class="btn btn-primary btn-lg">Start a Meal Plan</a>
+            <a href="#dishes" class="btn btn-outline btn-lg">Explore Today's Dishes</a>
+          </div>
+          <div class="hero-stats">
+            <div class="hero-stat">
+              <strong id="stat-restaurants">3</strong>
+              <span>Partner Kitchens</span>
+            </div>
+            <div class="hero-stat">
+              <strong id="stat-plans">6</strong>
+              <span>Monthly Plans</span>
+            </div>
+            <div class="hero-stat">
+              <strong id="stat-dishes">12</strong>
+              <span>Curated Dishes</span>
+            </div>
+          </div>
+        </div>
+        <div class="hero-visual">
+          <div class="hero-showcase-card" id="hero-swipe-card"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Signature Food Cards Section -->
+    <section class="section" id="dishes">
+      <div class="container">
+        <div class="section-header">
+          <div>
+            <h2>Signature Kitchen Menu</h2>
+            <p>Click <strong>Swipe →</strong> on any dish card to cycle, or filter by category identity.</p>
+          </div>
+          <div class="filter-pills" id="category-filters">
+            <button type="button" class="filter-pill active" data-cat="All">All Dishes</button>
+            <button type="button" class="filter-pill" data-cat="Seafood">Seafood</button>
+            <button type="button" class="filter-pill" data-cat="Vegetarian">Vegetarian</button>
+            <button type="button" class="filter-pill" data-cat="BBQ / Meat">BBQ / Meat</button>
+          </div>
+        </div>
+        <div class="food-grid" id="food-grid"></div>
+      </div>
+    </section>
+
+    <!-- Monthly Meal Plans Section -->
+    <section class="section" id="plans">
+      <div class="container">
+        <div class="section-header">
+          <div>
+            <h2>Monthly Meal Plans</h2>
+            <p>One subscription per plan each month. Only delivered or collected meals are charged.</p>
+          </div>
+        </div>
+        <div class="cards-3" id="plans-grid"></div>
+      </div>
+    </section>
+
+    <!-- Partner Restaurants Section -->
+    <section class="section" id="restaurants">
+      <div class="container">
+        <div class="section-header">
+          <div>
+            <h2>Partner Restaurants</h2>
+            <p>Campus-adjacent kitchens delivering fresh breakfasts, lunches, dinners &amp; snacks.</p>
+          </div>
+        </div>
+        <div class="cards-3" id="restaurants-grid"></div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Slide-out Cart Drawer -->
+  <div class="drawer-backdrop" id="cart-drawer" onclick="if (event.target === this) closeCartDrawer()">
+    <div class="drawer">
+      <div class="modal-head">
+        <h3>Your Meal Cart</h3>
+        <button type="button" class="icon-close" onclick="closeCartDrawer()">×</button>
+      </div>
+      <div id="cart-items" style="flex:1; overflow-y:auto;"></div>
+      <div style="border-top:1px solid var(--border-delicate); padding-top:14px;">
+        <div style="display:flex; justify-content:space-between; font-weight:700; margin-bottom:12px;">
+          <span>Estimated Total</span>
+          <span id="cart-total">$0.00</span>
+        </div>
+        <button type="button" class="btn btn-primary" style="width:100%;" onclick="proceedFromCart()">
+          Schedule on My Calendar
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <footer class="footer">
+    <div class="container" style="display:flex; justify-content:space-between; flex-wrap:wrap; gap:12px;">
+      <span><strong>MealLink</strong> — Your Meals, Your Budget, Your Way.</span>
+      <span>Powered by Python FastAPI &amp; MariaDB • Crafted for campus living</span>
+    </div>
+  </footer>
+
+  <script src="/js/api.js"></script>
+  <script src="/js/components.js"></script>
+  <script src="/js/landing.js"></script>
+</body>
+</html>

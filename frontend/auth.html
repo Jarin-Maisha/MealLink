@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Sign In — MealLink</title>
+  <link rel="stylesheet" href="/css/styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="container topbar-inner">
+      <div id="brand-mount"></div>
+      <div class="nav-actions">
+        <a href="/" class="btn btn-outline btn-sm">← Back to Menu</a>
+      </div>
+    </div>
+  </header>
+
+  <main class="auth-wrapper">
+    <div class="auth-grid">
+      <div class="auth-visual">
+        <div>
+          <span class="eyebrow">Welcome to MealLink</span>
+          <h2 style="font-size:1.75rem; margin-bottom:8px;">Your Meals, Your Budget, Your Way.</h2>
+          <p style="font-size:0.92rem; color:var(--text-body);">
+            Connect hostel dining schedules, monthly budgets, daily kitchen prep, and real meal confirmations in one calm, organic workspace.
+          </p>
+        </div>
+        <img src="/assets/images/honey-garlic-salmon.jpg" alt="Honey garlic salmon">
+        <div style="font-size:0.82rem; color:var(--text-muted);">
+          Role-based dashboards for <strong>Customers</strong>, <strong>Restaurant Managers</strong>, and <strong>Kitchen Staff</strong>.
+        </div>
+      </div>
+
+      <div class="auth-panel">
+        <div class="auth-tabs">
+          <button type="button" class="auth-tab active" data-tab="login" onclick="switchAuthTab('login')">Sign In</button>
+          <button type="button" class="auth-tab" data-tab="register" onclick="switchAuthTab('register')">Create Account</button>
+        </div>
+
+        <div id="auth-error" class="alert-banner alert-danger" style="display:none;"></div>
+
+        <!-- Login Form -->
+        <form id="login-form">
+          <div class="form-group">
+            <label for="login-email">Email Address</label>
+            <input type="email" id="login-email" class="form-control" placeholder="amina@meallink.edu" required>
+          </div>
+          <div class="form-group">
+            <label for="login-password">Password</label>
+            <input type="password" id="login-password" class="form-control" placeholder="Enter your password" required>
+          </div>
+          <button type="submit" class="btn btn-primary btn-lg" style="width:100%; margin-top:6px;">
+            Sign In to MealLink
+          </button>
+        </form>
+
+        <!-- Register Form -->
+        <form id="register-form" style="display:none;">
+          <div class="form-grid">
+            <div class="form-group full">
+              <label for="reg-name">Full Name</label>
+              <input type="text" id="reg-name" class="form-control" placeholder="Your full name" required>
+            </div>
+            <div class="form-group">
+              <label for="reg-email">Email Address</label>
+              <input type="email" id="reg-email" class="form-control" placeholder="you@dorm.edu" required>
+            </div>
+            <div class="form-group">
+              <label for="reg-password">Password</label>
+              <input type="password" id="reg-password" class="form-control" placeholder="Min. 6 characters" minlength="6" required>
+            </div>
+            <div class="form-group">
+              <label for="reg-role">Account Role</label>
+              <select id="reg-role" class="form-control" onchange="toggleRoleFields()">
+                <option value="customer">Customer (Hostel / Resident)</option>
+                <option value="manager">Restaurant Manager</option>
+                <option value="staff">Restaurant Staff</option>
+              </select>
+            </div>
+            <div class="form-group" id="reg-type-group">
+              <label for="reg-customer-type">Customer Type</label>
+              <select id="reg-customer-type" class="form-control">
+                <option value="regular">Regular Customer</option>
+                <option value="membership_holder">Membership Holder</option>
+              </select>
+            </div>
+            <div class="form-group" id="reg-rest-group" style="display:none;">
+              <label for="reg-restaurant">Assigned Restaurant</label>
+              <select id="reg-restaurant" class="form-control">
+                <option value="1">Coral Harbor Kitchen</option>
+                <option value="2">Sage &amp; Stem Bistro</option>
+                <option value="3">Ember Oak Smokehouse</option>
+              </select>
+            </div>
+            <div class="form-group" id="reg-phone-group">
+              <label for="reg-phone">Phone</label>
+              <input type="text" id="reg-phone" class="form-control" value="+880 1700-123456">
+            </div>
+            <div class="form-group" id="reg-cal-group">
+              <label for="reg-cal">Daily Calorie Limit</label>
+              <input type="number" id="reg-cal" class="form-control" value="2000" min="800" max="6000">
+            </div>
+            <div class="form-group full" id="reg-addr-group">
+              <label for="reg-address">Hostel / Dormitory Address</label>
+              <input type="text" id="reg-address" class="form-control" placeholder="e.g., Maple Dormitory, Room 210">
+            </div>
+          </div>
+          <button type="submit" class="btn btn-primary btn-lg" style="width:100%; margin-top:6px;">
+            Create MealLink Account
+          </button>
+        </form>
+
+        <!-- Quick Demo Autofill Pills -->
+        <div class="demo-pills">
+          <p>Quick Demo Accounts (click to fill &amp; sign in):</p>
+          <div class="demo-grid">
+            <button type="button" class="btn btn-cat-outline cat-seafood btn-sm" onclick="fillDemo('amina@meallink.edu','customer123')">Customer (Amina)</button>
+            <button type="button" class="btn btn-cat-outline cat-vegetarian btn-sm" onclick="fillDemo('rafiq@meallink.edu','customer123')">Customer (Rafiq)</button>
+            <button type="button" class="btn btn-cat-outline cat-bbq btn-sm" onclick="fillDemo('manager@meallink.edu','manager123')">Manager (Coral Harbor)</button>
+            <button type="button" class="btn btn-soft btn-sm" onclick="fillDemo('staff@meallink.edu','staff123')">Staff (Coral Harbor)</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <script src="/js/api.js"></script>
+  <script src="/js/components.js"></script>
+  <script src="/js/auth.js"></script>
+</body>
+</html>
