@@ -7,6 +7,8 @@ __pycache__/
 !.env.example
 *.pem
 *.key
+.meallink_runtime.json
+logs/
 .vscode/
 *.log
 .DS_Store
