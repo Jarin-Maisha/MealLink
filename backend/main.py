@@ -1,35 +1,21 @@
-from fastapi import FastAPI, Request
+from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
-from .config import CORS_ORIGINS, ENABLE_DOCS, FRONTEND_DIR
+from .config import FRONTEND_DIR
 from .db import fetch_one
 from .routers import auth, catalog, customer, manager, staff
 
 app = FastAPI(
     title="MealLink API",
-    description="Your Meals, Your Budget, Your Way. — FastAPI + MariaDB/MySQL backend",
+    description="Your Meals, Your Budget, Your Way. — FastAPI + XAMPP MariaDB backend",
     version="1.0.0",
-    docs_url="/docs" if ENABLE_DOCS else None,
-    redoc_url="/redoc" if ENABLE_DOCS else None,
-    openapi_url="/openapi.json" if ENABLE_DOCS else None,
 )
-
-
-@app.middleware("http")
-async def security_headers_middleware(request: Request, call_next):
-    response = await call_next(request)
-    response.headers.setdefault("X-Content-Type-Options", "nosniff")
-    response.headers.setdefault("X-Frame-Options", "DENY")
-    response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
-    response.headers.setdefault("Permissions-Policy", "geolocation=(), microphone=(), camera=()")
-    return response
-
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=CORS_ORIGINS,
-    allow_credentials=(CORS_ORIGINS != ["*"]),
+    allow_origins=["*"],
+    allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
 )
@@ -41,23 +27,13 @@ app.include_router(manager.router)
 app.include_router(staff.router)
 
 
-@app.get("/api/live", tags=["System"])
-def liveness_check():
-    return {"status": "ok"}
-
-
 @app.get("/api/health", tags=["System"])
 def health_check():
     try:
-        row = fetch_one(
-            "SELECT COUNT(*) AS tables_ok, DATABASE() AS db_name FROM information_schema.tables WHERE table_schema = DATABASE()"
-        )
+        row = fetch_one("SELECT COUNT(*) AS tables_ok, DATABASE() AS db_name FROM information_schema.tables WHERE table_schema = DATABASE()")
         return {"status": "ok", "database": row}
     except Exception as exc:
-        return JSONResponse(
-            status_code=503,
-            content={"status": "db_error", "detail": type(exc).__name__},
-        )
+        return {"status": "db_error", "detail": str(exc)}
 
 
 # Serve static frontend assets (CSS, JS, food photography)
