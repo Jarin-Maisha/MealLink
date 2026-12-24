@@ -19,9 +19,14 @@ __pycache__/
 .vscode/
 .idea/
 
-# Logs & docs
+# Logs, runtime state & local-only scripts/docs
 *.log
+.meallink_runtime.json
+logs/
+*.bat
+*.ps1
 .DS_Store
 Thumbs.db
 README.md
 DEPLOYMENT.md
+HYBRID_HOSTING.md
