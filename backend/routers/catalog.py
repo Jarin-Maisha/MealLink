@@ -171,8 +171,8 @@ def list_daily_menus(
                mi.highlight_1, mi.highlight_2, mi.highlight_3,
                mi.is_vegetarian, mi.is_non_veg, mi.is_gluten_free, mi.is_keto, mi.is_lactose_free,
                GROUP_CONCAT(DISTINCT a.name ORDER BY a.name SEPARATOR ', ') AS allergens,
-               COALESCE(bk.booked_qty, 0) AS booked_qty,
-               GREATEST(me.available_qty - COALESCE(bk.booked_qty, 0), 0) AS remaining_qty,
+               COALESCE(MAX(bk.booked_qty), 0) AS booked_qty,
+               GREATEST(me.available_qty - COALESCE(MAX(bk.booked_qty), 0), 0) AS remaining_qty,
                (NOW() <= dm.booking_cutoff_time) AS can_book,
                (NOW() <= dm.modify_cutoff_time) AS can_modify
         FROM daily_menus dm

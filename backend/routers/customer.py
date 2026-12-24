@@ -251,8 +251,8 @@ def customer_calendar(
                mi.item_name, mi.category, mi.description, mi.calories, mi.image_url,
                mi.highlight_1, mi.highlight_2, mi.highlight_3,
                GROUP_CONCAT(DISTINCT a.name ORDER BY a.name SEPARATOR ', ') AS allergens,
-               COALESCE(bk.booked_qty, 0) AS total_booked_qty,
-               GREATEST(me.available_qty - COALESCE(bk.booked_qty, 0), 0) AS remaining_qty,
+               COALESCE(MAX(bk.booked_qty), 0) AS total_booked_qty,
+               GREATEST(me.available_qty - COALESCE(MAX(bk.booked_qty), 0), 0) AS remaining_qty,
                (NOW() <= dm.booking_cutoff_time) AS can_book,
                (NOW() <= dm.modify_cutoff_time) AS can_modify
         FROM daily_menus dm

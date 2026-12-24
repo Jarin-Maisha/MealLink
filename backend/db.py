@@ -1,25 +1,48 @@
 from contextlib import contextmanager
 from decimal import Decimal
 from datetime import date, datetime, time
+from pathlib import Path
 from typing import Any, Optional
+import certifi
 import pymysql
 from pymysql.cursors import DictCursor
-from .config import DB_HOST, DB_PORT, DB_USER, DB_PASSWORD, DB_NAME
+from .config import (
+    DB_CONNECT_TIMEOUT,
+    DB_HOST,
+    DB_NAME,
+    DB_PASSWORD,
+    DB_PORT,
+    DB_SSL,
+    DB_SSL_CA,
+    DB_USER,
+)
+
+
+def _build_ssl_config() -> Optional[dict[str, str]]:
+    if not DB_SSL:
+        return None
+    if DB_SSL_CA and Path(DB_SSL_CA).is_file():
+        return {"ca": DB_SSL_CA}
+    return {"ca": certifi.where()}
 
 
 def get_connection(autocommit: bool = False):
-    """Create a new PyMySQL connection to XAMPP MariaDB."""
-    return pymysql.connect(
-        host=DB_HOST,
-        port=DB_PORT,
-        user=DB_USER,
-        password=DB_PASSWORD,
-        database=DB_NAME,
-        charset="utf8mb4",
-        cursorclass=DictCursor,
-        autocommit=autocommit,
-        connect_timeout=5,
-    )
+    """Create a new PyMySQL connection to local MariaDB or cloud MySQL/TiDB."""
+    kwargs: dict[str, Any] = {
+        "host": DB_HOST,
+        "port": DB_PORT,
+        "user": DB_USER,
+        "password": DB_PASSWORD,
+        "database": DB_NAME,
+        "charset": "utf8mb4",
+        "cursorclass": DictCursor,
+        "autocommit": autocommit,
+        "connect_timeout": DB_CONNECT_TIMEOUT,
+    }
+    ssl_cfg = _build_ssl_config()
+    if ssl_cfg is not None:
+        kwargs["ssl"] = ssl_cfg
+    return pymysql.connect(**kwargs)
 
 
 @contextmanager

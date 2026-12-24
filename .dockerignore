@@ -1,0 +1,27 @@
+# Virtual environments & caches
+venv/
+.venv/
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+
+# Secrets & local environment files (NEVER copy into image)
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# VCS & editor metadata
+.git/
+.gitignore
+.vscode/
+.idea/
+
+# Logs & docs
+*.log
+.DS_Store
+Thumbs.db
+README.md
+DEPLOYMENT.md
