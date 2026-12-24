@@ -128,3 +128,14 @@ function starIcons(n) {
   const count = Math.max(0, Math.min(5, Math.round(Number(n || 0))));
   return '★'.repeat(count) + '☆'.repeat(5 - count);
 }
+
+/* Load Google Fonts non-blocking only when online so offline/LAN loads stay instant */
+(function loadWebFontsWhenOnline() {
+  if (typeof document === 'undefined' || !navigator.onLine) return;
+  if (document.getElementById('ml-webfonts')) return;
+  const link = document.createElement('link');
+  link.id = 'ml-webfonts';
+  link.rel = 'stylesheet';
+  link.href = 'https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700&family=Poppins:wght@500;600;700&display=swap';
+  document.head.appendChild(link);
+})();

@@ -34,7 +34,12 @@ DB_SSL_CA = os.getenv("DB_SSL_CA", "").strip()
 DB_CONNECT_TIMEOUT = int(os.getenv("DB_CONNECT_TIMEOUT", "10"))
 
 SESSION_TTL_HOURS = int(os.getenv("SESSION_TTL_HOURS", "24"))
-APP_HOST = os.getenv("APP_HOST", "127.0.0.1")
+APP_ENV = os.getenv("APP_ENV", "development").strip().lower()
+ENABLE_DOCS = _parse_bool(
+    os.getenv("ENABLE_DOCS"),
+    default=(APP_ENV != "production"),
+)
+APP_HOST = os.getenv("APP_HOST", "0.0.0.0")
 APP_PORT = int(os.getenv("PORT") or os.getenv("APP_PORT", "8000"))
 
 _raw_cors = os.getenv("CORS_ORIGINS", "*").strip()

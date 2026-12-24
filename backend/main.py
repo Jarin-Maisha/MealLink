@@ -1,8 +1,8 @@
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
-from .config import CORS_ORIGINS, FRONTEND_DIR
+from .config import CORS_ORIGINS, ENABLE_DOCS, FRONTEND_DIR
 from .db import fetch_one
 from .routers import auth, catalog, customer, manager, staff
 
@@ -10,7 +10,21 @@ app = FastAPI(
     title="MealLink API",
     description="Your Meals, Your Budget, Your Way. — FastAPI + MariaDB/MySQL backend",
     version="1.0.0",
+    docs_url="/docs" if ENABLE_DOCS else None,
+    redoc_url="/redoc" if ENABLE_DOCS else None,
+    openapi_url="/openapi.json" if ENABLE_DOCS else None,
 )
+
+
+@app.middleware("http")
+async def security_headers_middleware(request: Request, call_next):
+    response = await call_next(request)
+    response.headers.setdefault("X-Content-Type-Options", "nosniff")
+    response.headers.setdefault("X-Frame-Options", "DENY")
+    response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
+    response.headers.setdefault("Permissions-Policy", "geolocation=(), microphone=(), camera=()")
+    return response
+
 
 app.add_middleware(
     CORSMiddleware,
