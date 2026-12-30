@@ -191,3 +191,60 @@ class MealIssueCreateRequest(BaseModel):
 class MealIssueUpdateRequest(BaseModel):
     resolution_status: str = Field(..., pattern="^(open|investigating|resolved)$")
     resolution_note: Optional[str] = None
+
+
+class CartItemAddRequest(BaseModel):
+    item_id: int
+    selected_date: str = Field(..., pattern=r"^\d{4}-\d{2}-\d{2}$")
+    quantity: int = Field(default=1, ge=1, le=50)
+
+
+class CartSyncItem(BaseModel):
+    item_id: int
+    quantity: int = Field(default=1, ge=1, le=50)
+    selected_date: Optional[str] = None
+
+
+class CartSyncRequest(BaseModel):
+    items: list[CartSyncItem] = []
+
+
+class MealPlanPayRequest(BaseModel):
+    subscription_id: int
+    payment_method: str = Field(default="mobile_banking", pattern="^(card|bank_transfer|mobile_banking|cash)$")
+    transaction_ref: Optional[str] = None
+    notes: Optional[str] = None
+
+
+class CartPayRequest(BaseModel):
+    payment_method: str = Field(default="mobile_banking", pattern="^(card|bank_transfer|mobile_banking|cash)$")
+    transaction_ref: Optional[str] = None
+    notes: Optional[str] = None
+    cart_item_ids: Optional[list[int]] = None
+
+
+class ConsumptionStatusUpdateRequest(BaseModel):
+    status: str = Field(..., pattern="^(consumed|unconsumed)$")
+
+
+class CustomerDeliveryUpdateRequest(BaseModel):
+    status: str = Field(..., pattern="^(delivered|pending)$")
+
+
+class MenuEntryUpdateRequest(BaseModel):
+    item_id: Optional[int] = None
+    meal_slot: Optional[str] = Field(default=None, pattern="^(Breakfast|Lunch|Dinner|Snacks)$")
+    available_qty: Optional[int] = Field(default=None, ge=0)
+    price_on_day: Optional[float] = Field(default=None, ge=0)
+
+
+class PaymentStatusUpdateRequest(BaseModel):
+    payment_status: str = Field(..., pattern="^(paid|unpaid)$")
+    reason: Optional[str] = Field(default=None, max_length=255)
+
+
+class PrepStatusUpdateRequest(BaseModel):
+    item_id: int
+    prep_date: str = Field(..., pattern=r"^\d{4}-\d{2}-\d{2}$")
+    meal_slot: str = Field(..., pattern="^(Breakfast|Lunch|Dinner|Snacks)$")
+    prep_status: str = Field(..., pattern="^(pending|ready|completed)$")

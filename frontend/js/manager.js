@@ -1,9 +1,29 @@
 /* Restaurant Manager Dashboard */
 
+function getMgrTodayStr() {
+  const now = new Date();
+  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+}
+
+function populateMgrMonthPicker(selectedMonth) {
+  const sel = document.getElementById('month-picker');
+  if (!sel) return;
+  const now = new Date();
+  const options = [];
+  for (let offset = -1; offset <= 4; offset++) {
+    const d = new Date(now.getFullYear(), now.getMonth() + offset, 1);
+    const val = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+    const label = d.toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
+    options.push(`<option value="${val}" ${val === selectedMonth ? 'selected' : ''}>${label}</option>`);
+  }
+  sel.innerHTML = options.join('');
+}
+
 let mgrUser = null;
 let mgrTab = 'overview';
-let mgrMonth = '2026-12';
+let mgrMonth = getMgrTodayStr().slice(0, 7);
 let mgrPrepDate = '2026-12-23';
+let mgrMenuCache = { menus: [], entries: [], items: [] };
 
 document.addEventListener('DOMContentLoaded', () => {
   mgrUser = API.requireRole(['manager']);
@@ -11,6 +31,7 @@ document.addEventListener('DOMContentLoaded', () => {
   document.getElementById('brand-mount').innerHTML = brandLogoHtml();
   document.getElementById('sidebar-user-name').textContent = mgrUser.full_name;
   document.getElementById('sidebar-user-meta').textContent = mgrUser.restaurant_name || 'Restaurant Manager';
+  populateMgrMonthPicker(mgrMonth);
   switchTab('overview');
 });
 
@@ -51,8 +72,8 @@ async function renderMgrOverview() {
     <div class="kpi-grid">
       <div class="kpi-card"><div class="kpi-label">Active Subscribers</div><div class="kpi-value" style="color:var(--vegetarian);">${k.active_subscribers || 0}</div><div class="kpi-sub">Current month</div></div>
       <div class="kpi-card"><div class="kpi-label">Booked Portions</div><div class="kpi-value">${k.total_bookings || 0}</div><div class="kpi-sub">Non-cancelled</div></div>
-      <div class="kpi-card"><div class="kpi-label">Delivered Revenue</div><div class="kpi-value" style="color:var(--seafood);">${fmtMoney(k.delivered_revenue)}</div><div class="kpi-sub">Confirmed deliveries</div></div>
-      <div class="kpi-card"><div class="kpi-label">Wastage / Rating</div><div class="kpi-value" style="color:var(--bbq);">${k.total_wasted_portions || 0} <small style="font-size:0.9rem;">• ★${k.avg_rating || '-'}</small></div><div class="kpi-sub">Derived waste • ${k.open_issues || 0} open issues</div></div>
+      <div class="kpi-card"><div class="kpi-label">Delivered Revenue</div><div class="kpi-value" style="color:var(--seafood);">${fmtMoney(k.delivered_revenue)}</div><div class="kpi-sub">Confirmed verified payments</div></div>
+      <div class="kpi-card"><div class="kpi-label">Rating</div><div class="kpi-value" style="color:var(--bbq);">★ ${k.avg_rating != null ? `${Number(k.avg_rating).toFixed(1)}/5` : '—/5'}</div><div class="kpi-sub">${k.open_issues || 0} open issues</div></div>
     </div>
     <h3 style="margin-bottom:12px;">Published Daily Menus</h3>
     <div class="table-wrap">
@@ -238,37 +259,78 @@ async function renderMgrMenus() {
     API.get(`/api/manager/daily-menus?month=${mgrMonth}`),
     API.get('/api/manager/items'),
   ]);
+  const menus = menuRes.menus || [];
+  const entries = menuRes.entries || [];
+  const items = itemRes.items || [];
+  mgrMenuCache = { menus, entries, items };
+  const todayStr = getMgrTodayStr();
+
+  const selectedDate = document.getElementById('me-date')?.value || todayStr;
+  const selectedDm = menus.find((m) => m.menu_date === selectedDate);
+  const canCreateForSelected = selectedDm ? Boolean(selectedDm.booking_open) : true;
+
   main.innerHTML = `
-    <div class="dash-header"><div><h1>Daily Menus &amp; Cutoff Times</h1><p>Saving a daily menu notifies active subscribers automatically.</p></div></div>
+    <div class="dash-header">
+      <div><h1>Daily Menus &amp; Cutoff Times</h1><p>Booking Cutoff and Modify Cutoff are configured and enforced independently.</p></div>
+      <span class="badge badge-info">Current: ${escapeHtml(menuRes.server_now || '')}</span>
+    </div>
     <div class="cards-2" style="margin-bottom:22px;">
       <div class="surface-card">
         <h3 style="margin-bottom:12px;">Create / Update Daily Menu</h3>
         <div class="form-grid">
-          <div class="form-group full"><label>Menu Date</label><input id="dm-date" type="date" class="form-control" value="2026-12-24"></div>
-          <div class="form-group"><label>Booking Cutoff</label><input id="dm-bcut" class="form-control" value="2026-12-24 10:30:00"></div>
-          <div class="form-group"><label>Modify Cutoff</label><input id="dm-mcut" class="form-control" value="2026-12-24 09:00:00"></div>
-          <div class="form-group full"><label>Update Note (sent to customers)</label><input id="dm-notes" class="form-control" placeholder="e.g., Fresh salmon restocked for Dec 24!"></div>
+          <div class="form-group full"><label>Menu Date</label><input id="dm-date" type="date" class="form-control" value="${todayStr}" onchange="syncCutoffDateDefaults(this.value)"></div>
+          <div class="form-group"><label>Booking Cutoff Date</label><input id="dm-bcut-date" type="date" class="form-control" value="${todayStr}"></div>
+          <div class="form-group"><label>Booking Cutoff Time</label><input id="dm-bcut-time" type="time" class="form-control" value="23:45"></div>
+          <div class="form-group"><label>Modify Cutoff Date</label><input id="dm-mcut-date" type="date" class="form-control" value="${todayStr}"></div>
+          <div class="form-group"><label>Modify Cutoff Time</label><input id="dm-mcut-time" type="time" class="form-control" value="23:30"></div>
+          <div class="form-group full"><label>Update Note (sent to customers)</label><input id="dm-notes" class="form-control" placeholder="e.g., Fresh daily menu published!"></div>
         </div>
         <button class="btn btn-primary" onclick="saveDailyMenu()">Save Menu &amp; Notify Subscribers</button>
       </div>
       <div class="surface-card">
         <h3 style="margin-bottom:12px;">Add Sequential Menu Entry</h3>
         <div class="form-grid">
-          <div class="form-group"><label>Menu Date</label><input id="me-date" type="date" class="form-control" value="2026-12-24"></div>
+          <div class="form-group"><label>Menu Date</label><input id="me-date" type="date" class="form-control" value="${escapeHtml(selectedDate)}" onchange="updateEntryCutoffStatus()"></div>
           <div class="form-group"><label>Meal Slot</label><select id="me-slot" class="form-control"><option>Breakfast</option><option selected>Lunch</option><option>Dinner</option><option>Snacks</option></select></div>
-          <div class="form-group full"><label>Dish</label><select id="me-item" class="form-control">${(itemRes.items || []).map((i) => `<option value="${i.item_id}">${escapeHtml(i.item_name)} (৳${i.price})</option>`).join('')}</select></div>
+          <div class="form-group full"><label>Dish</label><select id="me-item" class="form-control">${items.map((i) => `<option value="${i.item_id}">${escapeHtml(i.item_name)} (৳${i.price})</option>`).join('')}</select></div>
           <div class="form-group"><label>Available Qty</label><input id="me-qty" type="number" class="form-control" value="25"></div>
           <div class="form-group"><label>Price on Day (৳)</label><input id="me-price" type="number" step="1" class="form-control" value="340"></div>
         </div>
-        <button class="btn btn-outline" onclick="addMenuEntry()">+ Add Entry to Menu</button>
+        <div id="me-cutoff-banner" style="margin-bottom:10px;">
+          ${selectedDm
+            ? (selectedDm.booking_open
+                ? `<span class="badge badge-success">Booking Window Open (until ${escapeHtml(selectedDm.booking_cutoff_time)})</span>`
+                : `<span class="badge badge-danger">Booking Cutoff Expired (${escapeHtml(selectedDm.booking_cutoff_time)})</span>`)
+            : `<span class="badge badge-warning">Create Daily Menu for this date first</span>`}
+        </div>
+        <button id="me-add-btn" class="btn btn-outline" ${!canCreateForSelected ? 'disabled' : ''} onclick="addMenuEntry()">${canCreateForSelected ? '+ Add Entry to Menu' : 'Booking Cutoff Expired'}</button>
       </div>
     </div>
 
+    <h3 style="margin-bottom:10px;">Configured Daily Menus &amp; Window Status</h3>
+    <div class="table-wrap" style="margin-bottom:22px;">
+      <table>
+        <thead><tr><th>Date</th><th>Booking Cutoff</th><th>Booking Window</th><th>Modify Cutoff</th><th>Modify Window</th><th>Action</th></tr></thead>
+        <tbody>
+          ${menus.map((m) => `
+            <tr>
+              <td><strong>${m.menu_date}</strong></td>
+              <td>${escapeHtml(m.booking_cutoff_time)}</td>
+              <td>${m.booking_open ? '<span class="badge badge-success">Open</span>' : '<span class="badge badge-danger">Expired</span>'}</td>
+              <td>${escapeHtml(m.modify_cutoff_time)}</td>
+              <td>${m.modify_open ? '<span class="badge badge-success">Open</span>' : '<span class="badge badge-danger">Expired</span>'}</td>
+              <td><button class="btn btn-soft btn-sm" onclick='loadMenuIntoForm(${escapeHtml(JSON.stringify(m))})'>Edit Cutoffs</button></td>
+            </tr>`).join('') || '<tr><td colspan="6" style="text-align:center;">No daily menus configured for this month.</td></tr>'}
+        </tbody>
+      </table>
+    </div>
+
+    <h3 style="margin-bottom:10px;">Sequential Menu Entries</h3>
     <div class="table-wrap">
       <table>
-        <thead><tr><th>Date</th><th>Entry #</th><th>Slot</th><th>Dish</th><th>Price</th><th>Booked / Available</th></tr></thead>
+        <thead><tr><th>Date</th><th>Entry #</th><th>Slot</th><th>Dish</th><th>Price</th><th>Booked / Available</th><th>Action</th></tr></thead>
         <tbody>
-          ${(menuRes.entries || []).map((e) => `
+          ${entries.map((e) => `
             <tr>
               <td>${e.menu_date}</td>
               <td>#${e.entry_no}</td>
@@ -276,19 +338,75 @@ async function renderMgrMenus() {
               <td><strong>${escapeHtml(e.item_name)}</strong></td>
               <td>${fmtMoney(e.price_on_day)}</td>
               <td>${e.booked_qty} / ${e.available_qty}</td>
-            </tr>`).join('')}
+              <td>
+                ${e.modify_open
+                  ? `<button class="btn btn-outline btn-sm" onclick='openEditMenuEntryModal(${escapeHtml(JSON.stringify(e))})'>Edit</button>`
+                  : '<span class="badge badge-danger">Modify Cutoff Expired</span>'}
+              </td>
+            </tr>`).join('') || '<tr><td colspan="7" style="text-align:center;">No menu entries for this month.</td></tr>'}
         </tbody>
       </table>
     </div>
   `;
 }
 
+function syncCutoffDateDefaults(dateVal) {
+  if (!dateVal) return;
+  const bd = document.getElementById('dm-bcut-date');
+  const md = document.getElementById('dm-mcut-date');
+  if (bd) bd.value = dateVal;
+  if (md) md.value = dateVal;
+}
+
+function loadMenuIntoForm(m) {
+  document.getElementById('dm-date').value = m.menu_date;
+  const [bd, bt] = String(m.booking_cutoff_time || '').split(' ');
+  const [md, mt] = String(m.modify_cutoff_time || '').split(' ');
+  document.getElementById('dm-bcut-date').value = bd || m.menu_date;
+  document.getElementById('dm-bcut-time').value = (bt || '10:30:00').slice(0, 5);
+  document.getElementById('dm-mcut-date').value = md || m.menu_date;
+  document.getElementById('dm-mcut-time').value = (mt || '09:00:00').slice(0, 5);
+  document.getElementById('dm-notes').value = m.notes || '';
+  document.getElementById('me-date').value = m.menu_date;
+  updateEntryCutoffStatus();
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+function updateEntryCutoffStatus() {
+  const dateVal = document.getElementById('me-date')?.value;
+  const dm = (mgrMenuCache.menus || []).find((m) => m.menu_date === dateVal);
+  const banner = document.getElementById('me-cutoff-banner');
+  const btn = document.getElementById('me-add-btn');
+  if (!banner || !btn) return;
+  if (!dm) {
+    banner.innerHTML = '<span class="badge badge-warning">Create Daily Menu for this date first</span>';
+    btn.disabled = false;
+    btn.textContent = '+ Add Entry to Menu';
+  } else if (dm.booking_open) {
+    banner.innerHTML = `<span class="badge badge-success">Booking Window Open (until ${escapeHtml(dm.booking_cutoff_time)})</span>`;
+    btn.disabled = false;
+    btn.textContent = '+ Add Entry to Menu';
+  } else {
+    banner.innerHTML = `<span class="badge badge-danger">Booking Cutoff Expired (${escapeHtml(dm.booking_cutoff_time)})</span>`;
+    btn.disabled = true;
+    btn.textContent = 'Booking Cutoff Expired';
+  }
+}
+
 async function saveDailyMenu() {
+  const bDate = document.getElementById('dm-bcut-date').value;
+  const bTime = document.getElementById('dm-bcut-time').value || '23:45';
+  const mDate = document.getElementById('dm-mcut-date').value;
+  const mTime = document.getElementById('dm-mcut-time').value || '23:30';
+  if (!bDate || !mDate) {
+    showToast('Please select both Booking Cutoff and Modify Cutoff dates.', 'warning');
+    return;
+  }
   try {
     const res = await API.post('/api/manager/daily-menus', {
       menu_date: document.getElementById('dm-date').value,
-      booking_cutoff_time: document.getElementById('dm-bcut').value.trim(),
-      modify_cutoff_time: document.getElementById('dm-mcut').value.trim(),
+      booking_cutoff_time: `${bDate} ${bTime}:00`,
+      modify_cutoff_time: `${mDate} ${mTime}:00`,
       notes: document.getElementById('dm-notes').value.trim() || null,
     });
     showToast(res.message, 'success');
@@ -308,6 +426,46 @@ async function addMenuEntry() {
       price_on_day: Number(document.getElementById('me-price').value),
     });
     showToast(res.message, 'success');
+    renderMgrMenus();
+  } catch (err) {
+    showToast(err.message, 'error');
+  }
+}
+
+function openEditMenuEntryModal(e) {
+  openModal(`Edit Menu Entry #${e.entry_no} (${e.menu_date})`, `
+    <p style="font-size:0.84rem; color:var(--text-muted); margin-bottom:12px;">Modify cutoff: <strong>${escapeHtml(e.modify_cutoff_time)}</strong></p>
+    <div class="form-grid">
+      <div class="form-group full"><label>Dish</label>
+        <select id="eme-item" class="form-control">
+          ${(mgrMenuCache.items || []).map((i) => `<option value="${i.item_id}" ${i.item_id === e.item_id ? 'selected' : ''}>${escapeHtml(i.item_name)} (৳${i.price})</option>`).join('')}
+        </select>
+      </div>
+      <div class="form-group"><label>Meal Slot</label>
+        <select id="eme-slot" class="form-control">
+          <option ${e.meal_slot === 'Breakfast' ? 'selected' : ''}>Breakfast</option>
+          <option ${e.meal_slot === 'Lunch' ? 'selected' : ''}>Lunch</option>
+          <option ${e.meal_slot === 'Dinner' ? 'selected' : ''}>Dinner</option>
+          <option ${e.meal_slot === 'Snacks' ? 'selected' : ''}>Snacks</option>
+        </select>
+      </div>
+      <div class="form-group"><label>Available Qty</label><input id="eme-qty" type="number" class="form-control" value="${e.available_qty}"></div>
+      <div class="form-group full"><label>Price on Day (৳)</label><input id="eme-price" type="number" step="1" class="form-control" value="${e.price_on_day}"></div>
+    </div>
+    <button class="btn btn-primary" style="width:100%;" onclick="saveEditedMenuEntry('${e.menu_date}', ${e.entry_no})">Save Entry Changes</button>
+  `);
+}
+
+async function saveEditedMenuEntry(menuDate, entryNo) {
+  try {
+    const res = await API.put(`/api/manager/menu-entries/${menuDate}/${entryNo}`, {
+      item_id: Number(document.getElementById('eme-item').value),
+      meal_slot: document.getElementById('eme-slot').value,
+      available_qty: Number(document.getElementById('eme-qty').value),
+      price_on_day: Number(document.getElementById('eme-price').value),
+    });
+    showToast(res.message, 'success');
+    closeModal();
     renderMgrMenus();
   } catch (err) {
     showToast(err.message, 'error');
@@ -376,10 +534,10 @@ async function renderMgrSubscriptions() {
   ]);
   main.innerHTML = `
     <div class="dash-header"><div><h1>Subscriptions &amp; Bookings (${mgrMonth})</h1></div></div>
-    <h3 style="margin-bottom:10px;">Active Subscribers</h3>
+    <h3 style="margin-bottom:10px;">Subscribers &amp; Meal Plan Status</h3>
     <div class="table-wrap" style="margin-bottom:24px;">
       <table>
-        <thead><tr><th>Customer</th><th>Type</th><th>Plan</th><th>Meals Used</th><th>Budget</th><th>Spent</th><th>Remaining</th><th>Status</th></tr></thead>
+        <thead><tr><th>Customer</th><th>Type</th><th>Plan</th><th>Meals Used</th><th>Payment Status</th><th>Status</th></tr></thead>
         <tbody>
           ${(subRes.subscriptions || []).map((s) => `
             <tr>
@@ -387,11 +545,11 @@ async function renderMgrSubscriptions() {
               <td>${escapeHtml(s.customer_type.replace('_', ' '))}</td>
               <td>${escapeHtml(s.plan_name)}</td>
               <td>${s.meals_booked} / ${s.meals_per_month}</td>
-              <td>${fmtMoney(s.monthly_budget)}</td>
-              <td>${fmtMoney(s.total_spent)}</td>
-              <td>${fmtMoney(s.remaining_budget)}</td>
+              <td>${s.payment_status === 'active'
+                ? '<span class="badge badge-success">Active</span>'
+                : '<span class="badge badge-warning">Pending</span>'}</td>
               <td>${statusBadge(s.status)}</td>
-            </tr>`).join('') || '<tr><td colspan="8" style="text-align:center;">No subscribers this month.</td></tr>'}
+            </tr>`).join('') || '<tr><td colspan="6" style="text-align:center;">No subscribers this month.</td></tr>'}
         </tbody>
       </table>
     </div>
@@ -419,11 +577,68 @@ async function renderMgrInvoices() {
     API.get(`/api/manager/subscriptions?month=${mgrMonth}`),
   ]);
   const subs = subRes.subscriptions || [];
+  const txns = invRes.payment_transactions || [];
+  const invPays = invRes.invoice_payments || [];
+  const logs = invRes.status_logs || [];
+
   main.innerHTML = `
     <div class="dash-header">
-      <div><h1>Invoices &amp; Adjustments (${mgrMonth})</h1><p>Totals, payments, and outstanding balances are calculated dynamically.</p></div>
+      <div>
+        <h1>Invoices &amp; Adjustments (${mgrMonth})</h1>
+        <p>Confirmed Revenue: <strong style="color:var(--vegetarian);">${fmtMoney(invRes.confirmed_revenue || 0)}</strong> (Unpaid/unverified transactions are excluded).</p>
+      </div>
       <button class="btn btn-primary" onclick='openAdjModal(${escapeHtml(JSON.stringify(subs))})'>+ Add Adjustment</button>
     </div>
+
+    <h3 style="margin-bottom:10px;">Payment Verification (Meal Plans &amp; Cart Orders)</h3>
+    <div class="table-wrap" style="margin-bottom:22px;">
+      <table>
+        <thead><tr><th>Invoice #</th><th>Customer</th><th>Type</th><th>Details</th><th>Amount</th><th>Ref</th><th>Status</th><th>Action</th></tr></thead>
+        <tbody>
+          ${txns.map((t) => `
+            <tr>
+              <td><strong>${escapeHtml(t.invoice_no)}</strong></td>
+              <td>${escapeHtml(t.customer_name)}</td>
+              <td><span class="badge ${t.transaction_type === 'meal_plan' ? 'badge-info' : 'badge-seafood'}">${t.transaction_type === 'meal_plan' ? 'Meal Plan' : 'Cart'}</span></td>
+              <td>${escapeHtml(t.items_summary || t.plan_name || '')}${t.verification_note ? `<br><small style="color:var(--text-muted);">Note: ${escapeHtml(t.verification_note)}</small>` : ''}</td>
+              <td style="font-weight:700; ${t.payment_status !== 'paid' ? 'opacity:0.55; text-decoration:line-through;' : ''}">${fmtMoney(t.amount)}</td>
+              <td><code>${escapeHtml(t.transaction_ref)}</code></td>
+              <td>${statusBadge(t.payment_status)}${t.verified_by_name ? `<br><small style="color:var(--text-muted);">${escapeHtml(t.verified_by_name)}</small>` : ''}</td>
+              <td>
+                ${t.payment_status === 'paid'
+                  ? `<button class="btn btn-danger btn-sm" onclick="changeTxnPaymentStatus(${t.transaction_id}, 'unpaid', '${escapeHtml(t.invoice_no)}')">Mark as Unpaid</button>`
+                  : `<button class="btn btn-primary btn-sm" onclick="changeTxnPaymentStatus(${t.transaction_id}, 'paid', '${escapeHtml(t.invoice_no)}')">Verify as Paid</button>`}
+              </td>
+            </tr>`).join('') || '<tr><td colspan="8" style="text-align:center;">No meal plan or cart payment transactions this month.</td></tr>'}
+        </tbody>
+      </table>
+    </div>
+
+    <h3 style="margin-bottom:10px;">Statement Payment Verification</h3>
+    <div class="table-wrap" style="margin-bottom:22px;">
+      <table>
+        <thead><tr><th>Receipt #</th><th>Customer</th><th>Plan</th><th>Amount</th><th>Ref</th><th>Date</th><th>Status</th><th>Action</th></tr></thead>
+        <tbody>
+          ${invPays.map((p) => `
+            <tr>
+              <td><strong>${escapeHtml(p.receipt_no)}</strong></td>
+              <td>${escapeHtml(p.customer_name)}</td>
+              <td>${escapeHtml(p.plan_name)}</td>
+              <td style="font-weight:700; ${(p.verification_status || 'paid') !== 'paid' ? 'opacity:0.55; text-decoration:line-through;' : ''}">${fmtMoney(p.amount)}</td>
+              <td><code>${escapeHtml(p.transaction_ref)}</code></td>
+              <td>${escapeHtml(p.payment_date)}</td>
+              <td>${statusBadge(p.verification_status || 'paid')}${p.verified_by_name ? `<br><small style="color:var(--text-muted);">${escapeHtml(p.verified_by_name)}</small>` : ''}</td>
+              <td>
+                ${(p.verification_status || 'paid') === 'paid'
+                  ? `<button class="btn btn-danger btn-sm" onclick="changeInvoicePayStatus(${p.payment_id}, 'unpaid', '${escapeHtml(p.receipt_no)}')">Mark as Unpaid</button>`
+                  : `<button class="btn btn-primary btn-sm" onclick="changeInvoicePayStatus(${p.payment_id}, 'paid', '${escapeHtml(p.receipt_no)}')">Verify as Paid</button>`}
+              </td>
+            </tr>`).join('') || '<tr><td colspan="8" style="text-align:center;">No statement payments this month.</td></tr>'}
+        </tbody>
+      </table>
+    </div>
+
+    <h3 style="margin-bottom:10px;">Monthly Statements</h3>
     <div class="table-wrap" style="margin-bottom:22px;">
       <table>
         <thead><tr><th>Invoice</th><th>Customer</th><th>Plan</th><th>Meal Charges</th><th>Adj / Credit</th><th>Total</th><th>Paid</th><th>Balance</th><th>Status</th></tr></thead>
@@ -439,18 +654,77 @@ async function renderMgrInvoices() {
         </tbody>
       </table>
     </div>
-    <h3 style="margin-bottom:10px;">Applied Adjustments</h3>
-    <div class="table-wrap">
-      <table>
-        <thead><tr><th>ID</th><th>Customer</th><th>Type</th><th>Amount</th><th>Reason</th><th>Date</th></tr></thead>
-        <tbody>
-          ${(invRes.adjustments || []).map((a) => `
-            <tr><td>#${a.adjustment_id}</td><td>${escapeHtml(a.customer_name)}</td><td>${escapeHtml(a.adjustment_type)}</td><td>${fmtMoney(a.amount)}</td><td>${escapeHtml(a.reason)}</td><td>${escapeHtml(a.created_at)}</td></tr>`).join('')
-            || '<tr><td colspan="6" style="text-align:center;">No adjustments recorded.</td></tr>'}
-        </tbody>
-      </table>
+
+    <div class="cards-2">
+      <div>
+        <h3 style="margin-bottom:10px;">Applied Adjustments</h3>
+        <div class="table-wrap">
+          <table style="min-width:0;">
+            <thead><tr><th>ID</th><th>Customer</th><th>Type</th><th>Amount</th><th>Reason</th><th>Date</th></tr></thead>
+            <tbody>
+              ${(invRes.adjustments || []).map((a) => `
+                <tr><td>#${a.adjustment_id}</td><td>${escapeHtml(a.customer_name)}</td><td>${escapeHtml(a.adjustment_type)}</td><td>${fmtMoney(a.amount)}</td><td>${escapeHtml(a.reason)}</td><td>${escapeHtml(a.created_at)}</td></tr>`).join('')
+                || '<tr><td colspan="6" style="text-align:center;">No adjustments recorded.</td></tr>'}
+            </tbody>
+          </table>
+        </div>
+      </div>
+      <div>
+        <h3 style="margin-bottom:10px;">Payment Status Audit History</h3>
+        <div class="table-wrap">
+          <table style="min-width:0;">
+            <thead><tr><th>When</th><th>Source</th><th>Change</th><th>Manager</th><th>Reason</th></tr></thead>
+            <tbody>
+              ${logs.map((l) => `
+                <tr>
+                  <td>${escapeHtml(l.changed_at)}</td>
+                  <td>${escapeHtml(l.source_type === 'payment_transaction' ? `Txn #${l.source_id}` : `Pay #${l.source_id}`)}</td>
+                  <td>${statusBadge(l.old_status)} → ${statusBadge(l.new_status)}</td>
+                  <td>${escapeHtml(l.changed_by_name)}</td>
+                  <td>${escapeHtml(l.reason || '')}</td>
+                </tr>`).join('') || '<tr><td colspan="5" style="text-align:center;">No status corrections recorded yet.</td></tr>'}
+            </tbody>
+          </table>
+        </div>
+      </div>
     </div>
   `;
+}
+
+async function changeTxnPaymentStatus(txnId, newStatus, label) {
+  const promptMsg = newStatus === 'unpaid'
+    ? `Reason for marking ${label} as UNPAID (e.g., Payment not received):`
+    : `Note for verifying ${label} as PAID:`;
+  const reason = prompt(promptMsg, newStatus === 'unpaid' ? 'Payment not received' : 'Payment verified');
+  if (reason === null) return;
+  try {
+    const res = await API.put(`/api/manager/payment-transactions/${txnId}/status`, {
+      payment_status: newStatus,
+      reason: reason.trim(),
+    });
+    showToast(res.message, 'success');
+    renderMgrInvoices();
+  } catch (err) {
+    showToast(err.message, 'error');
+  }
+}
+
+async function changeInvoicePayStatus(payId, newStatus, label) {
+  const promptMsg = newStatus === 'unpaid'
+    ? `Reason for marking ${label} as UNPAID (e.g., Payment not received):`
+    : `Note for verifying ${label} as PAID:`;
+  const reason = prompt(promptMsg, newStatus === 'unpaid' ? 'Payment not received' : 'Payment verified');
+  if (reason === null) return;
+  try {
+    const res = await API.put(`/api/manager/invoice-payments/${payId}/status`, {
+      payment_status: newStatus,
+      reason: reason.trim(),
+    });
+    showToast(res.message, 'success');
+    renderMgrInvoices();
+  } catch (err) {
+    showToast(err.message, 'error');
+  }
 }
 
 function openAdjModal(subs) {

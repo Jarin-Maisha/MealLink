@@ -5,6 +5,7 @@ from ..schemas import (
     DeliveryConfirmRequest,
     MealIssueCreateRequest,
     MealIssueUpdateRequest,
+    PrepStatusUpdateRequest,
     PrepUpsertRequest,
 )
 from ..security import require_roles
@@ -135,6 +136,37 @@ def upsert_preparation(
     return {
         "message": f"Preparation record saved (derived wastage: {wasted_qty} portions).",
         "wasted_qty": wasted_qty,
+    }
+
+
+@router.patch("/preparations/status")
+def update_preparation_status(
+    payload: PrepStatusUpdateRequest,
+    user: dict = Depends(require_roles("staff", "manager")),
+):
+    rid = user["restaurant_id"]
+    with db_cursor(commit=True) as cur:
+        cur.execute(
+            """
+            SELECT prep_status FROM meal_preparations
+            WHERE restaurant_id = %s AND item_id = %s AND prep_date = %s AND meal_slot = %s
+            """,
+            (rid, payload.item_id, payload.prep_date, payload.meal_slot),
+        )
+        row = cur.fetchone()
+        if not row:
+            raise HTTPException(status_code=404, detail="Preparation record not found.")
+        cur.execute(
+            """
+            UPDATE meal_preparations
+            SET prep_status = %s
+            WHERE restaurant_id = %s AND item_id = %s AND prep_date = %s AND meal_slot = %s
+            """,
+            (payload.prep_status, rid, payload.item_id, payload.prep_date, payload.meal_slot),
+        )
+    return {
+        "message": f"Preparation status updated to '{payload.prep_status.title()}'.",
+        "prep_status": payload.prep_status,
     }
 
 

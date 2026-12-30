@@ -78,13 +78,39 @@ function renderPrep() {
               <td>${p.actual_qty}</td>
               <td>${p.leftover_qty}</td>
               <td style="font-weight:700; color:${p.wasted_qty > 0 ? 'var(--danger)' : 'var(--vegetarian)'};">${p.wasted_qty}</td>
-              <td>${statusBadge(p.prep_status)}</td>
+              <td>
+                <select class="form-control" style="width:130px; padding:4px 8px; font-size:0.8rem;" onchange="quickUpdatePrepStatus(${p.item_id}, '${p.prep_date}', '${escapeHtml(p.meal_slot)}', this.value)">
+                  ${p.prep_status === 'in_progress' ? `<option value="in_progress" selected disabled>In Progress</option>` : ''}
+                  <option value="pending" ${p.prep_status === 'pending' ? 'selected' : ''}>Pending</option>
+                  <option value="ready" ${p.prep_status === 'ready' ? 'selected' : ''}>Ready</option>
+                  <option value="completed" ${p.prep_status === 'completed' ? 'selected' : ''}>Completed</option>
+                </select>
+              </td>
               <td><button class="btn btn-outline btn-sm" onclick='openPrepModal(${escapeHtml(JSON.stringify(p))})'>Update</button></td>
             </tr>`).join('') || '<tr><td colspan="11" style="text-align:center;">No prep records for this date yet.</td></tr>'}
         </tbody>
       </table>
     </div>
   `;
+}
+
+async function quickUpdatePrepStatus(itemId, prepDate, mealSlot, newStatus) {
+  try {
+    const res = await API.request('/api/staff/preparations/status', {
+      method: 'PATCH',
+      body: JSON.stringify({
+        item_id: itemId,
+        prep_date: prepDate,
+        meal_slot: mealSlot,
+        prep_status: newStatus,
+      }),
+    });
+    showToast(res.message, 'success');
+    refreshAndRender();
+  } catch (err) {
+    showToast(err.message, 'error');
+    refreshAndRender();
+  }
 }
 
 function openPrepModal(p = null) {

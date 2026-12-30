@@ -1,3 +1,4 @@
+from datetime import datetime
 from typing import Optional
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from pymysql.err import IntegrityError
@@ -9,17 +10,47 @@ from ..schemas import (
     MealItemCreateRequest,
     MealPlanCreateRequest,
     MenuEntryCreateRequest,
+    MenuEntryUpdateRequest,
+    PaymentStatusUpdateRequest,
 )
 from ..security import require_roles
 
 router = APIRouter(prefix="/api/manager", tags=["Restaurant Manager"])
 
 
+def current_month_str() -> str:
+    return datetime.now().strftime("%Y-%m")
+
+
+def compute_restaurant_confirmed_revenue(rid: int, month: str) -> float:
+    txn_row = fetch_one(
+        """
+        SELECT COALESCE(SUM(amount), 0) AS total
+        FROM payment_transactions
+        WHERE restaurant_id = %s AND billing_month = %s AND payment_status = 'paid'
+        """,
+        (rid, month),
+    )
+    leg_row = fetch_one(
+        """
+        SELECT COALESCE(SUM(p.amount), 0) AS total
+        FROM payments p
+        JOIN invoices i ON i.invoice_id = p.invoice_id
+        JOIN subscriptions s ON s.subscription_id = i.subscription_id
+        JOIN meal_plans mp ON mp.plan_id = s.plan_id
+        WHERE mp.restaurant_id = %s AND i.billing_month = %s AND p.verification_status = 'paid'
+        """,
+        (rid, month),
+    )
+    return round(float((txn_row or {}).get("total") or 0) + float((leg_row or {}).get("total") or 0), 2)
+
+
 @router.get("/overview")
 def manager_overview(
-    month: str = Query(default="2026-12", pattern=r"^\d{4}-\d{2}$"),
+    month: Optional[str] = Query(default=None, pattern=r"^\d{4}-\d{2}$"),
     user: dict = Depends(require_roles("manager")),
 ):
+    month = month or current_month_str()
     rid = user["restaurant_id"]
     restaurant = fetch_one("SELECT * FROM restaurants WHERE restaurant_id = %s", (rid,))
     kpis = fetch_one(
@@ -30,19 +61,18 @@ def manager_overview(
             (SELECT COALESCE(SUM(mb.quantity), 0) FROM meal_bookings mb
              WHERE mb.restaurant_id = %s AND mb.status <> 'cancelled'
                AND DATE_FORMAT(mb.menu_date, '%%Y-%%m') = %s) AS total_bookings,
-            (SELECT COALESCE(SUM(dr.actual_cost), 0) FROM delivery_records dr
-             WHERE dr.restaurant_id = %s AND dr.confirmation_status IN ('delivered','collected','partial')
-               AND DATE_FORMAT(dr.menu_date, '%%Y-%%m') = %s) AS delivered_revenue,
             (SELECT COALESCE(SUM(prepared_qty - actual_qty), 0) FROM meal_preparations
              WHERE restaurant_id = %s AND DATE_FORMAT(prep_date, '%%Y-%%m') = %s) AS total_wasted_portions,
-            (SELECT ROUND(AVG(f.rating), 2) FROM feedback f
+            (SELECT ROUND(AVG(f.rating), 1) FROM feedback f
              JOIN delivery_records dr ON dr.record_id = f.record_id
              WHERE dr.restaurant_id = %s AND DATE_FORMAT(dr.menu_date, '%%Y-%%m') = %s) AS avg_rating,
             (SELECT COUNT(*) FROM meal_issues
              WHERE restaurant_id = %s AND resolution_status <> 'resolved') AS open_issues
         """,
-        (rid, month, rid, month, rid, month, rid, month, rid, month, rid),
+        (rid, month, rid, month, rid, month, rid, month, rid),
     )
+    if kpis is not None:
+        kpis["delivered_revenue"] = compute_restaurant_confirmed_revenue(rid, month)
     upcoming_menus = fetch_all(
         """
         SELECT dm.*, COUNT(me.entry_no) AS entry_count,
@@ -248,13 +278,16 @@ def update_item(item_id: int, payload: MealItemCreateRequest, user: dict = Depen
 # --- Daily Menus & Menu Entries ---
 @router.get("/daily-menus")
 def list_menus(
-    month: str = Query(default="2026-12", pattern=r"^\d{4}-\d{2}$"),
+    month: Optional[str] = Query(default=None, pattern=r"^\d{4}-\d{2}$"),
     user: dict = Depends(require_roles("manager")),
 ):
+    month = month or current_month_str()
     rid = user["restaurant_id"]
     menus = fetch_all(
         """
-        SELECT dm.*
+        SELECT dm.*,
+               (NOW() <= dm.booking_cutoff_time) AS booking_open,
+               (NOW() <= dm.modify_cutoff_time) AS modify_open
         FROM daily_menus dm
         WHERE dm.restaurant_id = %s AND DATE_FORMAT(dm.menu_date, '%%Y-%%m') = %s
         ORDER BY dm.menu_date DESC
@@ -264,8 +297,12 @@ def list_menus(
     entries = fetch_all(
         """
         SELECT me.*, mi.item_name, mi.category, mi.price AS base_price,
+               dm.booking_cutoff_time, dm.modify_cutoff_time,
+               (NOW() <= dm.booking_cutoff_time) AS booking_open,
+               (NOW() <= dm.modify_cutoff_time) AS modify_open,
                COALESCE(bk.booked_qty, 0) AS booked_qty
         FROM menu_entries me
+        JOIN daily_menus dm ON dm.restaurant_id = me.restaurant_id AND dm.menu_date = me.menu_date
         JOIN meal_items mi ON mi.item_id = me.item_id
         LEFT JOIN (
             SELECT restaurant_id, menu_date, entry_no, SUM(quantity) AS booked_qty
@@ -277,7 +314,7 @@ def list_menus(
         """,
         (rid, month),
     )
-    return {"menus": menus, "entries": entries}
+    return {"menus": menus, "entries": entries, "server_now": datetime.now().strftime("%Y-%m-%d %H:%M:%S")}
 
 
 @router.post("/daily-menus")
@@ -328,13 +365,20 @@ def add_menu_entry(payload: MenuEntryCreateRequest, user: dict = Depends(require
     rid = user["restaurant_id"]
     with db_cursor(commit=True) as cur:
         cur.execute(
-            "SELECT menu_date FROM daily_menus WHERE restaurant_id = %s AND menu_date = %s",
+            "SELECT menu_date, booking_cutoff_time, modify_cutoff_time FROM daily_menus WHERE restaurant_id = %s AND menu_date = %s",
             (rid, payload.menu_date),
         )
-        if not cur.fetchone():
+        dm = cur.fetchone()
+        if not dm:
             raise HTTPException(
                 status_code=400,
                 detail=f"Create the Daily Menu for {payload.menu_date} first (cutoff times required).",
+            )
+        # Enforce Booking Cutoff on backend for menu entry creation
+        if datetime.now() > dm["booking_cutoff_time"]:
+            raise HTTPException(
+                status_code=400,
+                detail=f"Booking cutoff time ({dm['booking_cutoff_time']}) has expired for {payload.menu_date}. New menu entries cannot be added.",
             )
         cur.execute(
             "SELECT item_name FROM meal_items WHERE item_id = %s AND restaurant_id = %s",
@@ -358,19 +402,118 @@ def add_menu_entry(payload: MenuEntryCreateRequest, user: dict = Depends(require
     return {"message": f"Added {item['item_name']} as entry #{next_no}.", "entry_no": next_no}
 
 
-# --- Subscriptions & Bookings Monitor ---
-@router.get("/subscriptions")
-def monitor_subscriptions(
-    month: str = Query(default="2026-12", pattern=r"^\d{4}-\d{2}$"),
+@router.put("/menu-entries/{menu_date}/{entry_no}")
+def update_menu_entry(
+    menu_date: str,
+    entry_no: int,
+    payload: MenuEntryUpdateRequest,
     user: dict = Depends(require_roles("manager")),
 ):
+    rid = user["restaurant_id"]
+    with db_cursor(commit=True) as cur:
+        cur.execute(
+            """
+            SELECT me.*, dm.modify_cutoff_time
+            FROM menu_entries me
+            JOIN daily_menus dm ON dm.restaurant_id = me.restaurant_id AND dm.menu_date = me.menu_date
+            WHERE me.restaurant_id = %s AND me.menu_date = %s AND me.entry_no = %s
+            FOR UPDATE
+            """,
+            (rid, menu_date, entry_no),
+        )
+        existing = cur.fetchone()
+        if not existing:
+            raise HTTPException(status_code=404, detail="Menu entry not found.")
+
+        # Enforce Modify Cutoff independently on backend for menu entry modification
+        if datetime.now() > existing["modify_cutoff_time"]:
+            raise HTTPException(
+                status_code=400,
+                detail=f"Modification cutoff time ({existing['modify_cutoff_time']}) has expired for {menu_date}. Menu entries cannot be modified.",
+            )
+
+        new_item_id = payload.item_id if payload.item_id is not None else existing["item_id"]
+        if payload.item_id is not None:
+            cur.execute("SELECT item_id FROM meal_items WHERE item_id = %s AND restaurant_id = %s", (new_item_id, rid))
+            if not cur.fetchone():
+                raise HTTPException(status_code=404, detail="Dish not found in your restaurant.")
+
+        cur.execute(
+            """
+            UPDATE menu_entries
+            SET item_id = %s, meal_slot = %s, available_qty = %s, price_on_day = %s
+            WHERE restaurant_id = %s AND menu_date = %s AND entry_no = %s
+            """,
+            (
+                new_item_id,
+                payload.meal_slot or existing["meal_slot"],
+                payload.available_qty if payload.available_qty is not None else existing["available_qty"],
+                payload.price_on_day if payload.price_on_day is not None else existing["price_on_day"],
+                rid,
+                menu_date,
+                entry_no,
+            ),
+        )
+    return {"message": f"Menu entry #{entry_no} for {menu_date} updated."}
+
+
+# --- Subscriptions & Bookings Monitor (NO customer budget/spending exposed!) ---
+@router.get("/subscriptions")
+def monitor_subscriptions(
+    month: Optional[str] = Query(default=None, pattern=r"^\d{4}-\d{2}$"),
+    user: dict = Depends(require_roles("manager")),
+):
+    month = month or current_month_str()
     rows = fetch_all(
         """
-        SELECT v.*, c.email, c.phone, c.address, c.customer_type
-        FROM v_subscription_financials v
-        JOIN customers c ON c.customer_id = v.customer_id
-        WHERE v.restaurant_id = %s AND v.month_year = %s
-        ORDER BY v.subscription_id DESC
+        SELECT s.subscription_id, s.customer_id, c.name AS customer_name,
+               c.email, c.phone, c.address, c.customer_type,
+               s.plan_id, mp.plan_name, mp.restaurant_id, r.restaurant_name,
+               mp.meals_per_month, mp.monthly_price,
+               s.status, s.month_year, s.preferred_schedule,
+               COALESCE(b_stats.active_booked_qty, 0) AS meals_booked,
+               COALESCE(b_stats.cancelled_count, 0) AS meals_cancelled,
+               COALESCE(d_stats.delivered_qty, 0) AS meals_delivered,
+               CASE
+                   WHEN EXISTS (
+                       SELECT 1 FROM payment_transactions pt
+                       WHERE pt.subscription_id = s.subscription_id
+                         AND pt.transaction_type = 'meal_plan'
+                         AND pt.payment_status = 'paid'
+                   ) THEN 'active'
+                   WHEN EXISTS (
+                       SELECT 1 FROM payment_transactions pt
+                       WHERE pt.subscription_id = s.subscription_id
+                         AND pt.transaction_type = 'meal_plan'
+                         AND pt.payment_status = 'unpaid'
+                   ) THEN 'pending'
+                   WHEN s.status = 'active' THEN 'active'
+                   ELSE 'pending'
+               END AS payment_status
+        FROM subscriptions s
+        JOIN customers c ON c.customer_id = s.customer_id
+        JOIN meal_plans mp ON mp.plan_id = s.plan_id
+        JOIN restaurants r ON r.restaurant_id = mp.restaurant_id
+        LEFT JOIN (
+            SELECT subscription_id,
+                   SUM(CASE WHEN status <> 'cancelled' THEN quantity ELSE 0 END) AS active_booked_qty,
+                   SUM(CASE WHEN status = 'cancelled' THEN 1 ELSE 0 END) AS cancelled_count
+            FROM meal_bookings
+            GROUP BY subscription_id
+        ) b_stats ON b_stats.subscription_id = s.subscription_id
+        LEFT JOIN (
+            SELECT mb.subscription_id,
+                   SUM(CASE WHEN dr.confirmation_status IN ('delivered', 'collected', 'partial') THEN dr.qty_received ELSE 0 END) AS delivered_qty
+            FROM delivery_records dr
+            JOIN meal_bookings mb
+              ON mb.restaurant_id = dr.restaurant_id
+             AND mb.menu_date = dr.menu_date
+             AND mb.entry_no = dr.entry_no
+             AND mb.booking_no = dr.booking_no
+            GROUP BY mb.subscription_id
+        ) d_stats ON d_stats.subscription_id = s.subscription_id
+        WHERE mp.restaurant_id = %s AND s.month_year = %s
+        ORDER BY s.subscription_id DESC
         """,
         (user["restaurant_id"], month),
     )
@@ -471,16 +614,18 @@ def estimate_ingredients(
 # --- Invoices & Adjustments ---
 @router.get("/invoices")
 def manager_invoices(
-    month: str = Query(default="2026-12", pattern=r"^\d{4}-\d{2}$"),
+    month: Optional[str] = Query(default=None, pattern=r"^\d{4}-\d{2}$"),
     user: dict = Depends(require_roles("manager")),
 ):
+    month = month or current_month_str()
+    rid = user["restaurant_id"]
     rows = fetch_all(
         """
         SELECT * FROM v_invoice_balances
         WHERE restaurant_id = %s AND billing_month = %s
         ORDER BY invoice_id DESC
         """,
-        (user["restaurant_id"], month),
+        (rid, month),
     )
     adjustments = fetch_all(
         """
@@ -492,9 +637,251 @@ def manager_invoices(
         WHERE mp.restaurant_id = %s AND ba.billing_month = %s
         ORDER BY ba.created_at DESC
         """,
-        (user["restaurant_id"], month),
+        (rid, month),
     )
-    return {"invoices": rows, "adjustments": adjustments}
+    payment_transactions = fetch_all(
+        """
+        SELECT pt.*, c.name AS customer_name, mp.plan_name,
+               s.status AS subscription_status, u.full_name AS verified_by_name
+        FROM payment_transactions pt
+        JOIN customers c ON c.customer_id = pt.customer_id
+        LEFT JOIN subscriptions s ON s.subscription_id = pt.subscription_id
+        LEFT JOIN meal_plans mp ON mp.plan_id = s.plan_id
+        LEFT JOIN users u ON u.user_id = pt.verified_by_user_id
+        WHERE pt.restaurant_id = %s AND pt.billing_month = %s
+        ORDER BY pt.created_at DESC, pt.transaction_id DESC
+        """,
+        (rid, month),
+    )
+    invoice_payments = fetch_all(
+        """
+        SELECT p.*, i.billing_month, i.subscription_id, c.name AS customer_name,
+               mp.plan_name, s.status AS subscription_status, u.full_name AS verified_by_name
+        FROM payments p
+        JOIN invoices i ON i.invoice_id = p.invoice_id
+        JOIN subscriptions s ON s.subscription_id = i.subscription_id
+        JOIN customers c ON c.customer_id = s.customer_id
+        JOIN meal_plans mp ON mp.plan_id = s.plan_id
+        LEFT JOIN users u ON u.user_id = p.verified_by_user_id
+        WHERE mp.restaurant_id = %s AND i.billing_month = %s
+        ORDER BY p.payment_date DESC
+        """,
+        (rid, month),
+    )
+    status_logs = fetch_all(
+        """
+        SELECT l.*, u.full_name AS changed_by_name
+        FROM payment_status_logs l
+        JOIN users u ON u.user_id = l.changed_by_user_id
+        WHERE (l.source_type = 'payment_transaction' AND l.source_id IN (
+                   SELECT transaction_id FROM payment_transactions WHERE restaurant_id = %s
+               ))
+           OR (l.source_type = 'invoice_payment' AND l.source_id IN (
+                   SELECT p.payment_id FROM payments p
+                   JOIN invoices i ON i.invoice_id = p.invoice_id
+                   JOIN subscriptions s ON s.subscription_id = i.subscription_id
+                   JOIN meal_plans mp ON mp.plan_id = s.plan_id
+                   WHERE mp.restaurant_id = %s
+               ))
+        ORDER BY l.changed_at DESC, l.log_id DESC
+        LIMIT 40
+        """,
+        (rid, rid),
+    )
+    confirmed_revenue = compute_restaurant_confirmed_revenue(rid, month)
+    return {
+        "month": month,
+        "confirmed_revenue": confirmed_revenue,
+        "payment_transactions": payment_transactions,
+        "invoice_payments": invoice_payments,
+        "status_logs": status_logs,
+        "invoices": rows,
+        "adjustments": adjustments,
+    }
+
+
+@router.put("/payment-transactions/{transaction_id}/status")
+def update_payment_transaction_status(
+    transaction_id: int,
+    payload: PaymentStatusUpdateRequest,
+    user: dict = Depends(require_roles("manager")),
+):
+    rid = user["restaurant_id"]
+    with db_cursor(commit=True) as cur:
+        cur.execute(
+            """
+            SELECT pt.*, s.customer_id AS sub_customer_id, s.plan_id, s.month_year, mp.plan_name
+            FROM payment_transactions pt
+            LEFT JOIN subscriptions s ON s.subscription_id = pt.subscription_id
+            LEFT JOIN meal_plans mp ON mp.plan_id = s.plan_id
+            WHERE pt.transaction_id = %s AND pt.restaurant_id = %s
+            FOR UPDATE
+            """,
+            (transaction_id, rid),
+        )
+        txn = cur.fetchone()
+        if not txn:
+            raise HTTPException(status_code=404, detail="Payment transaction not found for your restaurant.")
+
+        old_status = txn["payment_status"]
+        new_status = payload.payment_status
+        reason = (payload.reason or "").strip() or (
+            "Payment not received — marked Unpaid by manager" if new_status == "unpaid" else "Payment verified by manager"
+        )
+
+        # If restoring to 'paid' for a meal plan, ensure no duplicate active sub
+        if new_status == "paid" and txn["transaction_type"] == "meal_plan" and txn["subscription_id"]:
+            cur.execute(
+                """
+                SELECT subscription_id FROM subscriptions
+                WHERE customer_id = %s AND plan_id = %s AND month_year = %s
+                  AND status = 'active' AND subscription_id <> %s
+                """,
+                (txn["sub_customer_id"], txn["plan_id"], txn["month_year"], txn["subscription_id"]),
+            )
+            if cur.fetchone():
+                raise HTTPException(
+                    status_code=409,
+                    detail="Another active subscription already exists for this customer, plan, and month.",
+                )
+
+        # Never delete the original payment record — update status & audit fields
+        cur.execute(
+            """
+            UPDATE payment_transactions
+            SET payment_status = %s,
+                verified_by_user_id = %s,
+                verified_at = NOW(),
+                verification_note = %s
+            WHERE transaction_id = %s
+            """,
+            (new_status, user["user_id"], reason, transaction_id),
+        )
+
+        cur.execute(
+            """
+            INSERT INTO payment_status_logs (source_type, source_id, old_status, new_status, reason, changed_by_user_id)
+            VALUES ('payment_transaction', %s, %s, %s, %s, %s)
+            """,
+            (transaction_id, old_status, new_status, reason, user["user_id"]),
+        )
+
+        # Synchronize booking/subscription status!
+        if txn["transaction_type"] == "meal_plan" and txn["subscription_id"]:
+            new_sub_status = "pending" if new_status == "unpaid" else "active"
+            cur.execute(
+                "UPDATE subscriptions SET status = %s WHERE subscription_id = %s",
+                (new_sub_status, txn["subscription_id"]),
+            )
+
+        cur.execute(
+            """
+            INSERT INTO notifications (customer_id, category, title, message)
+            VALUES (%s, 'payment', %s, %s)
+            """,
+            (
+                txn["customer_id"],
+                "Payment Status Updated: " + new_status.upper(),
+                f"Invoice {txn['invoice_no']} ({txn['items_summary']}) was marked '{new_status}' by manager ({user['full_name']}). Reason: {reason}",
+            ),
+        )
+
+    confirmed_rev = compute_restaurant_confirmed_revenue(rid, txn["billing_month"])
+    return {
+        "message": f"Transaction {txn['invoice_no']} marked as {new_status.upper()}. Status history recorded.",
+        "confirmed_revenue": confirmed_rev,
+    }
+
+
+@router.put("/invoice-payments/{payment_id}/status")
+def update_invoice_payment_status(
+    payment_id: int,
+    payload: PaymentStatusUpdateRequest,
+    user: dict = Depends(require_roles("manager")),
+):
+    rid = user["restaurant_id"]
+    with db_cursor(commit=True) as cur:
+        cur.execute(
+            """
+            SELECT p.*, i.invoice_id, i.subscription_id, i.billing_month, s.customer_id
+            FROM payments p
+            JOIN invoices i ON i.invoice_id = p.invoice_id
+            JOIN subscriptions s ON s.subscription_id = i.subscription_id
+            JOIN meal_plans mp ON mp.plan_id = s.plan_id
+            WHERE p.payment_id = %s AND mp.restaurant_id = %s
+            FOR UPDATE
+            """,
+            (payment_id, rid),
+        )
+        pay = cur.fetchone()
+        if not pay:
+            raise HTTPException(status_code=404, detail="Payment record not found for your restaurant.")
+
+        old_status = pay["verification_status"]
+        new_status = payload.payment_status
+        reason = (payload.reason or "").strip() or (
+            "Payment not received — marked Unpaid by manager" if new_status == "unpaid" else "Payment verified by manager"
+        )
+
+        # Preserve payment record, only update verification status
+        cur.execute(
+            """
+            UPDATE payments
+            SET verification_status = %s,
+                verified_by_user_id = %s,
+                verified_at = NOW(),
+                verification_note = %s
+            WHERE payment_id = %s
+            """,
+            (new_status, user["user_id"], reason, payment_id),
+        )
+        cur.execute(
+            """
+            INSERT INTO payment_status_logs (source_type, source_id, old_status, new_status, reason, changed_by_user_id)
+            VALUES ('invoice_payment', %s, %s, %s, %s, %s)
+            """,
+            (payment_id, old_status, new_status, reason, user["user_id"]),
+        )
+
+        # Recalculate invoice status from verified paid payments only
+        cur.execute(
+            "SELECT COALESCE(SUM(amount), 0) AS verified_paid FROM payments WHERE invoice_id = %s AND verification_status = 'paid'",
+            (pay["invoice_id"],),
+        )
+        verified_paid = float(cur.fetchone()["verified_paid"] or 0)
+        cur.execute("SELECT invoice_total FROM v_invoice_balances WHERE invoice_id = %s", (pay["invoice_id"],))
+        inv_total = float((cur.fetchone() or {}).get("invoice_total") or 0)
+        if verified_paid <= 0.001:
+            inv_status = "unpaid"
+        elif verified_paid + 0.005 >= inv_total and inv_total > 0:
+            inv_status = "paid"
+        else:
+            inv_status = "partial"
+        cur.execute("UPDATE invoices SET status = %s WHERE invoice_id = %s", (inv_status, pay["invoice_id"]))
+
+        # Synchronize subscription status when payment is corrected to unpaid
+        if new_status == "unpaid" and verified_paid <= 0.001:
+            cur.execute("UPDATE subscriptions SET status = 'pending' WHERE subscription_id = %s", (pay["subscription_id"],))
+        elif new_status == "paid":
+            cur.execute("UPDATE subscriptions SET status = 'active' WHERE subscription_id = %s AND status = 'pending'", (pay["subscription_id"],))
+
+        cur.execute(
+            """
+            INSERT INTO notifications (customer_id, category, title, message)
+            VALUES (%s, 'payment', %s, %s)
+            """,
+            (
+                pay["customer_id"],
+                "Payment Verification Updated: " + new_status.upper(),
+                f"Receipt {pay['receipt_no']} (৳{float(pay['amount']):,.2f}) was marked '{new_status}' by manager ({user['full_name']}). Reason: {reason}",
+            ),
+        )
+
+    confirmed_rev = compute_restaurant_confirmed_revenue(rid, pay["billing_month"])
+    return {
+        "message": f"Payment {pay['receipt_no']} marked as {new_status.upper()}. History logged.",
+        "confirmed_revenue": confirmed_rev,
+    }
 
 
 @router.post("/invoices/generate")

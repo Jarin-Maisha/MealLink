@@ -184,7 +184,7 @@ CREATE TABLE subscriptions (
     subscription_id INT AUTO_INCREMENT PRIMARY KEY,
     customer_id INT NOT NULL,
     plan_id INT NOT NULL,
-    status ENUM('active', 'paused', 'cancelled', 'expired') NOT NULL DEFAULT 'active',
+    status ENUM('pending', 'active', 'paused', 'cancelled', 'expired') NOT NULL DEFAULT 'pending',
     month_year CHAR(7) NOT NULL COMMENT 'Format YYYY-MM',
     monthly_budget DECIMAL(10,2) NOT NULL DEFAULT 0.00 CHECK (monthly_budget >= 0),
     carried_fwd_credit DECIMAL(10,2) NOT NULL DEFAULT 0.00 CHECK (carried_fwd_credit >= 0),
@@ -291,6 +291,10 @@ CREATE TABLE meal_bookings (
     special_request VARCHAR(255) DEFAULT NULL,
     substitution_note VARCHAR(255) DEFAULT NULL,
     allergen_acknowledged TINYINT(1) NOT NULL DEFAULT 0,
+    customer_delivery_status ENUM('pending', 'delivered') NOT NULL DEFAULT 'pending',
+    delivered_marked_at DATETIME DEFAULT NULL,
+    consumption_status ENUM('unconsumed', 'consumed') NOT NULL DEFAULT 'unconsumed',
+    consumed_at DATETIME DEFAULT NULL,
     PRIMARY KEY (restaurant_id, menu_date, entry_no, booking_no),
     CONSTRAINT fk_booking_entry FOREIGN KEY (restaurant_id, menu_date, entry_no)
         REFERENCES menu_entries(restaurant_id, menu_date, entry_no) ON DELETE RESTRICT ON UPDATE CASCADE,
@@ -412,8 +416,73 @@ CREATE TABLE payments (
     transaction_ref VARCHAR(80) NOT NULL,
     receipt_no VARCHAR(60) NOT NULL UNIQUE,
     notes VARCHAR(255) DEFAULT NULL,
+    verification_status ENUM('paid', 'unpaid') NOT NULL DEFAULT 'paid',
+    verified_by_user_id INT DEFAULT NULL,
+    verified_at DATETIME DEFAULT NULL,
+    verification_note VARCHAR(255) DEFAULT NULL,
     CONSTRAINT fk_payment_invoice FOREIGN KEY (invoice_id)
         REFERENCES invoices(invoice_id) ON DELETE RESTRICT ON UPDATE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE payment_transactions (
+    transaction_id INT AUTO_INCREMENT PRIMARY KEY,
+    invoice_no VARCHAR(40) NOT NULL UNIQUE,
+    customer_id INT NOT NULL,
+    restaurant_id INT DEFAULT NULL,
+    transaction_type ENUM('meal_plan', 'cart') NOT NULL,
+    subscription_id INT DEFAULT NULL,
+    billing_month CHAR(7) NOT NULL,
+    amount DECIMAL(10,2) NOT NULL CHECK (amount >= 0),
+    payment_method ENUM('card', 'bank_transfer', 'mobile_banking', 'cash') NOT NULL DEFAULT 'mobile_banking',
+    payment_status ENUM('paid', 'unpaid', 'pending', 'failed') NOT NULL DEFAULT 'paid',
+    transaction_ref VARCHAR(80) NOT NULL,
+    receipt_no VARCHAR(60) NOT NULL UNIQUE,
+    items_summary TEXT DEFAULT NULL,
+    scheduled_date DATE DEFAULT NULL,
+    notes VARCHAR(255) DEFAULT NULL,
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    verified_by_user_id INT DEFAULT NULL,
+    verified_at DATETIME DEFAULT NULL,
+    verification_note VARCHAR(255) DEFAULT NULL,
+    CONSTRAINT fk_pt_customer FOREIGN KEY (customer_id) REFERENCES customers(customer_id) ON DELETE RESTRICT ON UPDATE CASCADE,
+    CONSTRAINT fk_pt_restaurant FOREIGN KEY (restaurant_id) REFERENCES restaurants(restaurant_id) ON DELETE SET NULL ON UPDATE CASCADE,
+    CONSTRAINT fk_pt_sub FOREIGN KEY (subscription_id) REFERENCES subscriptions(subscription_id) ON DELETE SET NULL ON UPDATE CASCADE,
+    CONSTRAINT fk_pt_verifier FOREIGN KEY (verified_by_user_id) REFERENCES users(user_id) ON DELETE SET NULL ON UPDATE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE cart_items (
+    cart_item_id INT AUTO_INCREMENT PRIMARY KEY,
+    customer_id INT NOT NULL,
+    item_id INT NOT NULL,
+    restaurant_id INT NOT NULL,
+    selected_date DATE NOT NULL,
+    quantity INT NOT NULL DEFAULT 1 CHECK (quantity > 0),
+    unit_price DECIMAL(10,2) NOT NULL CHECK (unit_price >= 0),
+    calories INT NOT NULL DEFAULT 0,
+    status ENUM('in_cart', 'paid', 'removed') NOT NULL DEFAULT 'in_cart',
+    transaction_id INT DEFAULT NULL,
+    customer_delivery_status ENUM('pending', 'delivered') NOT NULL DEFAULT 'pending',
+    delivered_marked_at DATETIME DEFAULT NULL,
+    consumption_status ENUM('unconsumed', 'consumed') NOT NULL DEFAULT 'unconsumed',
+    consumed_at DATETIME DEFAULT NULL,
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    CONSTRAINT fk_ci_customer FOREIGN KEY (customer_id) REFERENCES customers(customer_id) ON DELETE CASCADE ON UPDATE CASCADE,
+    CONSTRAINT fk_ci_item FOREIGN KEY (item_id) REFERENCES meal_items(item_id) ON DELETE RESTRICT ON UPDATE CASCADE,
+    CONSTRAINT fk_ci_rest FOREIGN KEY (restaurant_id) REFERENCES restaurants(restaurant_id) ON DELETE RESTRICT ON UPDATE CASCADE,
+    CONSTRAINT fk_ci_txn FOREIGN KEY (transaction_id) REFERENCES payment_transactions(transaction_id) ON DELETE SET NULL ON UPDATE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE payment_status_logs (
+    log_id INT AUTO_INCREMENT PRIMARY KEY,
+    source_type ENUM('payment_transaction', 'invoice_payment') NOT NULL,
+    source_id INT NOT NULL,
+    old_status VARCHAR(30) NOT NULL,
+    new_status VARCHAR(30) NOT NULL,
+    reason VARCHAR(255) DEFAULT NULL,
+    changed_by_user_id INT NOT NULL,
+    changed_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT fk_psl_user FOREIGN KEY (changed_by_user_id) REFERENCES users(user_id) ON DELETE RESTRICT ON UPDATE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE booking_adjustments (
@@ -611,6 +680,7 @@ LEFT JOIN (
 LEFT JOIN (
     SELECT invoice_id, SUM(amount) AS total_paid
     FROM payments
+    WHERE verification_status = 'paid'
     GROUP BY invoice_id
 ) p ON p.invoice_id = i.invoice_id;
 
