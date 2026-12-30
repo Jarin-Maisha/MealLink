@@ -111,7 +111,7 @@ INSERT INTO meal_items (
 ) VALUES
 -- Padma Catch Kitchen (Seafood - #E9824B)
 (1, 1, 'Bhapa Ilish Platter', 'Seafood', 'Steamed Padma hilsa fillet wrapped in fragrant mustard-green chili gravy with chinigura rice.', 'available', 560, 340.00,
- '/assets/images/honey-garlic-salmon.jpg', '560 kcal', 'Mustard Gravy', 'Gluten-Free',
+ '/assets/images/bhapa_ilish_images.jpeg', '560 kcal', 'Mustard Gravy', 'Gluten-Free',
  0, 1, 1, 0, 1, 38, 42),
 
 (2, 1, 'Chingri Malai Curry', 'Seafood', 'Succulent bagda prawns simmered in velvety coconut milk curry with green chili and steamed rice.', 'available', 495, 320.00,
