@@ -62,7 +62,7 @@ function buildFoodCard(item, options = {}) {
       )}</div>`
     : '';
 
-  const imgSrc = item.image_url || '/assets/images/garden-harvest-bowl.jpg';
+  const imgSrc = item.image_url || '/assets/images/Begun.jpeg';
   const payload = escapeHtml(JSON.stringify(item));
 
   return `
