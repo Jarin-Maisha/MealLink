@@ -111,53 +111,53 @@ INSERT INTO meal_items (
 ) VALUES
 -- Padma Catch Kitchen (Seafood - #E9824B)
 (1, 1, 'Bhapa Ilish Platter', 'Seafood', 'Steamed Padma hilsa fillet wrapped in fragrant mustard-green chili gravy with chinigura rice.', 'available', 560, 340.00,
- '/assets/images/bhapa_ilish_images.jpeg', '560 kcal', 'Mustard Gravy', 'Gluten-Free',
+ '/assets/images/vapa_ilish.jpeg', '560 kcal', 'Mustard Gravy', 'Gluten-Free',
  0, 1, 1, 0, 1, 38, 42),
 
 (2, 1, 'Chingri Malai Curry', 'Seafood', 'Succulent bagda prawns simmered in velvety coconut milk curry with green chili and steamed rice.', 'available', 495, 320.00,
- '/assets/images/coconut-prawn-curry.jpg', '495 kcal', 'Coconut Milk', 'Chef Special',
+ '/assets/images/Cingri.jpeg', '495 kcal', 'Coconut Milk', 'Chef Special',
  0, 1, 1, 0, 1, 34, 38),
 
 (3, 1, 'Rupchanda Fry Bowl', 'Seafood', 'Crisp golden-spiced pomfret served over aromatic miniket rice with cucumber salad and lemon.', 'available', 510, 350.00,
- '/assets/images/seared-tuna-bowl.jpg', '510 kcal', 'Crispy Spiced', 'Balanced',
+ '/assets/images/rupchanda.jpeg', '510 kcal', 'Crispy Spiced', 'Balanced',
  0, 1, 1, 0, 1, 39, 40),
 
 (4, 1, 'Sorshe Rui Khichuri', 'Seafood', 'Light breakfast portion of mustard rui fish paired with warm moong dal khichuri and pickle.', 'available', 380, 220.00,
- '/assets/images/honey-garlic-salmon.jpg', '380 kcal', 'Light Start', 'Local Fav',
+ '/assets/images/Shorshe rui.jpeg', '380 kcal', 'Light Start', 'Local Fav',
  0, 1, 1, 0, 1, 26, 36),
 
 (5, 1, 'Bhuna Khichuri & Begun', 'Vegetarian', 'Aromatic yellow bhuna khichuri topped with crisp begun bhaja, roasted potato, and salad.', 'available', 440, 180.00,
- '/assets/images/garden-harvest-bowl.jpg', '440 kcal', 'Fiber Rich', 'Vegetarian',
+ '/assets/images/Begun.jpeg', '440 kcal', 'Fiber Rich', 'Vegetarian',
  1, 0, 1, 0, 1, 14, 58),
 
 -- Shobuj Bangla Bistro (Vegetarian - #527C43)
 (6, 2, 'Niramish Khichuri Bowl', 'Vegetarian', 'Comforting moong dal khichuri with seasonal Bangladeshi vegetables, crispy begun, and green herbs.', 'available', 450, 165.00,
- '/assets/images/garden-harvest-bowl.jpg', '450 kcal', 'Plant-Powered', 'Gluten-Free',
+ '/assets/images/Vegplate.jpeg', '450 kcal', 'Plant-Powered', 'Gluten-Free',
  1, 0, 1, 0, 1, 15, 60),
 
 (7, 2, 'Chana Masala & Luchi', 'Vegetarian', 'Slow-simmered spiced chickpeas served warm with fluffy golden luchis and tangy tomato relish.', 'available', 520, 185.00,
- '/assets/images/basil-pesto-pasta.jpg', '520 kcal', 'Fresh Spices', 'Comfort Classic',
+ '/assets/images/chana_luchi.jpeg', '520 kcal', 'Fresh Spices', 'Comfort Classic',
  1, 0, 0, 0, 0, 16, 66),
 
 (8, 2, 'Chotpoti & Fuchka Cup', 'Vegetarian', 'Classic Dhaka street-style spiced chickpea cup with tamarind water, chili, and crisp shell bits.', 'available', 290, 110.00,
- '/assets/images/garden-harvest-bowl.jpg', '290 kcal', 'Light Bite', 'Lactose-Free',
+ '/assets/images/chotpoti.jpeg', '290 kcal', 'Light Bite', 'Lactose-Free',
  1, 0, 0, 0, 1, 10, 42),
 
 -- Dhakaiya Angar Grill (BBQ / Meat - #925344)
 (9, 3, 'Beef Kala Bhuna Box', 'BBQ / Meat', 'Chittagong-style slow-roasted spiced beef kala bhuna paired with fragrant rice and kachumber salad.', 'available', 680, 360.00,
- '/assets/images/smoky-bbq-ribs.jpg', '680 kcal', 'Slow-Cooked', 'High Protein',
+ '/assets/images/kala.jpeg', '680 kcal', 'Slow-Cooked', 'High Protein',
  0, 1, 1, 0, 1, 48, 34),
 
 (10, 3, 'Chicken Tikka & Naan', 'BBQ / Meat', 'Charcoal-grilled smoky chicken tikka served with butter garlic naan, mint chutney, and pickled onion.', 'available', 530, 275.00,
- '/assets/images/grilled-herb-chicken.jpg', '530 kcal', 'Charcoal Grill', 'Student Fav',
+ '/assets/images/tikka.jpeg', '530 kcal', 'Charcoal Grill', 'Student Fav',
  0, 1, 0, 0, 0, 44, 38),
 
 (11, 1, 'Morog Polao Classic', 'BBQ / Meat', 'Old-Dhaka aromatic chinigura polao with tender braised deshi chicken, ghee, and borhani garnish.', 'available', 515, 250.00,
- '/assets/images/grilled-herb-chicken.jpg', '515 kcal', '40g Protein', 'Student Fav',
+ '/assets/images/polao.jpeg', '515 kcal', '40g Protein', 'Student Fav',
  0, 1, 1, 0, 0, 40, 46),
 
 (12, 1, 'Paneer Masala & Paratha', 'Vegetarian', 'Creamy spiced paneer simmered in rich tomato-onion masala with two flaky golden parathas.', 'available', 510, 190.00,
- '/assets/images/basil-pesto-pasta.jpg', '510 kcal', 'Meat-Free', 'Fresh Daily',
+ '/assets/images/paner.jpeg', '510 kcal', 'Meat-Free', 'Fresh Daily',
  1, 0, 0, 0, 0, 18, 54);
 
 -- 9. Recipes (Meal Item -> Raw Ingredients for preparation forecasting)
