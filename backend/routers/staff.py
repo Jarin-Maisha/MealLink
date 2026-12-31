@@ -5,6 +5,7 @@ from ..schemas import (
     DeliveryConfirmRequest,
     MealIssueCreateRequest,
     MealIssueUpdateRequest,
+    OrderPrepStatusRequest,
     PrepStatusUpdateRequest,
     PrepUpsertRequest,
 )
@@ -46,7 +47,7 @@ def staff_dashboard(
     deliveries = fetch_all(
         """
         SELECT mb.restaurant_id, mb.menu_date, mb.entry_no, mb.booking_no,
-               mb.quantity, mb.meal_cost, mb.status AS booking_status, mb.portion_size, mb.special_request,
+               mb.quantity, mb.meal_cost, mb.status AS booking_status,mb.prep_status, mb.portion_size, mb.special_request,
                c.name AS customer_name, c.address,
                me.meal_slot, mi.item_name, mi.category,
                dr.record_id, dr.confirmation_status, dr.qty_received, dr.actual_cost, dr.delivered_date,
@@ -60,7 +61,7 @@ def staff_dashboard(
         LEFT JOIN delivery_records dr
           ON dr.restaurant_id = mb.restaurant_id AND dr.menu_date = mb.menu_date
          AND dr.entry_no = mb.entry_no AND dr.booking_no = mb.booking_no
-        WHERE mb.restaurant_id = %s AND mb.menu_date = %s AND mb.status <> 'cancelled'
+        WHERE mb.restaurant_id = %s AND mb.menu_date = %s AND mb.status <> 'cancelled' AND s.status<>'pending'
         ORDER BY FIELD(me.meal_slot, 'Breakfast', 'Lunch', 'Dinner', 'Snacks'), c.name
         """,
         (rid, date),
@@ -168,7 +169,17 @@ def update_preparation_status(
         "message": f"Preparation status updated to '{payload.prep_status.title()}'.",
         "prep_status": payload.prep_status,
     }
-
+@router.patch("/orders/prep-status")
+def update_order_prep_status(
+    payload: OrderPrepStatusRequest,
+    user: dict = Depends(require_roles("staff", "manager")),
+):
+    key = (user["restaurant_id"], payload.menu_date, payload.entry_no, payload.booking_no)
+    where = "restaurant_id = %s AND menu_date = %s AND entry_no = %s AND booking_no = %s"
+    if not fetch_one(f"SELECT booking_no FROM meal_bookings WHERE {where} AND status <> 'cancelled'", key):
+        raise HTTPException(status_code=404, detail="Order not found.")
+    execute(f"UPDATE meal_bookings SET prep_status = %s WHERE {where}", (payload.prep_status, *key))
+    return {"message": f"Order marked as {payload.prep_status.title()}."}
 
 @router.post("/confirm-delivery")
 def confirm_delivery(
