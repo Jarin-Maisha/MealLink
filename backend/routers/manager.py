@@ -61,8 +61,6 @@ def manager_overview(
             (SELECT COALESCE(SUM(mb.quantity), 0) FROM meal_bookings mb
              WHERE mb.restaurant_id = %s AND mb.status <> 'cancelled'
                AND DATE_FORMAT(mb.menu_date, '%%Y-%%m') = %s) AS total_bookings,
-            (SELECT COALESCE(SUM(prepared_qty - actual_qty), 0) FROM meal_preparations
-             WHERE restaurant_id = %s AND DATE_FORMAT(prep_date, '%%Y-%%m') = %s) AS total_wasted_portions,
             (SELECT ROUND(AVG(f.rating), 1) FROM feedback f
              JOIN delivery_records dr ON dr.record_id = f.record_id
              WHERE dr.restaurant_id = %s AND DATE_FORMAT(dr.menu_date, '%%Y-%%m') = %s) AS avg_rating,
