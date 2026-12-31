@@ -413,7 +413,7 @@ def update_menu_entry(
     with db_cursor(commit=True) as cur:
         cur.execute(
             """
-            SELECT me.*, dm.modify_cutoff_time
+            SELECT me.*, dm.modify_cutoff_time,dm.booking_cutoff_time
             FROM menu_entries me
             JOIN daily_menus dm ON dm.restaurant_id = me.restaurant_id AND dm.menu_date = me.menu_date
             WHERE me.restaurant_id = %s AND me.menu_date = %s AND me.entry_no = %s
@@ -431,7 +431,8 @@ def update_menu_entry(
                 status_code=400,
                 detail=f"Modification cutoff time ({existing['modify_cutoff_time']}) has expired for {menu_date}. Menu entries cannot be modified.",
             )
-
+        if datetime.now() > existing["booking_cutoff_time"]:
+            raise HTTPException(status_code=400, detail="Booking cutoff has expired.")
         new_item_id = payload.item_id if payload.item_id is not None else existing["item_id"]
         if payload.item_id is not None:
             cur.execute("SELECT item_id FROM meal_items WHERE item_id = %s AND restaurant_id = %s", (new_item_id, rid))
@@ -535,7 +536,7 @@ def monitor_bookings(
         params.append(month)
     rows = fetch_all(
         f"""
-        SELECT mb.*, c.name AS customer_name, c.address, me.meal_slot,
+        SELECT mb.*, s.status AS plan_status,c.name AS customer_name, c.address, me.meal_slot,
                mi.item_name, mi.category, dr.confirmation_status, dr.qty_received
         FROM meal_bookings mb
         JOIN subscriptions s ON s.subscription_id = mb.subscription_id
