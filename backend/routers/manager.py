@@ -184,9 +184,9 @@ def get_items(user: dict = Depends(require_roles("manager"))):
 @router.post("/items")
 def create_item(payload: MealItemCreateRequest, user: dict = Depends(require_roles("manager"))):
     default_imgs = {
-        "Seafood": "/assets/images/honey-garlic-salmon.jpg",
-        "Vegetarian": "/assets/images/garden-harvest-bowl.jpg",
-        "BBQ / Meat": "/assets/images/grilled-herb-chicken.jpg",
+        "Seafood": "/assets/images/Cingri.jpeg",
+        "Vegetarian": "/assets/images/Vegplate.jpeg",
+        "BBQ / Meat": "/assets/images/kala.jpeg",
     }
     with db_cursor(commit=True) as cur:
         cur.execute(
