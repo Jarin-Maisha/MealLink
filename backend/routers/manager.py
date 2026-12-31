@@ -765,7 +765,11 @@ def update_payment_transaction_status(
             """,
             (transaction_id, old_status, new_status, reason, user["user_id"]),
         )
-
+        if txn["transaction_type"] == "cart":
+            cur.execute(
+                "UPDATE cart_items SET status = %s WHERE transaction_id = %s AND status <> 'removed'",
+                ("in_cart" if new_status == "unpaid" else "paid", transaction_id),
+            )
         # Synchronize booking/subscription status!
         if txn["transaction_type"] == "meal_plan" and txn["subscription_id"]:
             new_sub_status = "pending" if new_status == "unpaid" else "active"
