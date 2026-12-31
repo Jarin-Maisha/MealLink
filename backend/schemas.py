@@ -248,3 +248,10 @@ class PrepStatusUpdateRequest(BaseModel):
     prep_date: str = Field(..., pattern=r"^\d{4}-\d{2}-\d{2}$")
     meal_slot: str = Field(..., pattern="^(Breakfast|Lunch|Dinner|Snacks)$")
     prep_status: str = Field(..., pattern="^(pending|ready|completed)$")
+
+
+class OrderPrepStatusRequest(BaseModel):
+    menu_date: str = Field(..., pattern=r"^\d{4}-\d{2}-\d{2}$")
+    entry_no: int
+    booking_no: int
+    prep_status: str = Field(..., pattern="^(pending|ready|completed)$")
