@@ -301,6 +301,8 @@ CREATE TABLE meal_bookings (
     CONSTRAINT fk_booking_subscription FOREIGN KEY (subscription_id)
         REFERENCES subscriptions(subscription_id) ON DELETE RESTRICT ON UPDATE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+ALTER TABLE meal_bookings
+ADD COLUMN prep_status ENUM('pending','ready','completed') NOT NULL DEFAULT 'pending';
 
 -- =============================================================================
 -- 8. DELIVERY RECORDS (At most one delivery record per booked meal)
