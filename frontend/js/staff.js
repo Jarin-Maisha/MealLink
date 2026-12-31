@@ -62,7 +62,26 @@ function renderPrep() {
       <div class="kpi-card"><div class="kpi-label">Actual Qty</div><div class="kpi-value" style="color:var(--vegetarian);">${totalActual}</div><div class="kpi-sub">Consumed / delivered</div></div>
       <div class="kpi-card"><div class="kpi-label">Derived Wastage</div><div class="kpi-value" style="color:${totalWasted > 0 ? 'var(--danger)' : 'var(--vegetarian)'};">${totalWasted}</div><div class="kpi-sub">Prepared − Actual</div></div>
     </div>
-
+      <h3 style="margin-bottom:10px;">Individual Orders</h3>
+    <div class="table-wrap" style="margin-bottom:20px;">
+      <table>
+        <thead><tr><th>Slot</th><th>Customer</th><th>Dish</th><th>Qty</th><th>Preparation Status</th></tr></thead>
+        <tbody>
+          ${(staffCache.deliveries || []).map((o) => `
+            <tr>
+              <td>${o.meal_slot}</td>
+              <td>${escapeHtml(o.customer_name)}</td>
+              <td><strong>${escapeHtml(o.item_name)}</strong></td>
+              <td>${o.quantity}</td>
+              <td>
+                <select class="form-control" style="width:130px;" onchange="updateOrderPrepStatus('${o.menu_date}', ${o.entry_no}, ${o.booking_no}, this.value)">
+                  ${['pending', 'ready', 'completed'].map((s) => `<option value="${s}" ${o.prep_status === s ? 'selected' : ''}>${s[0].toUpperCase() + s.slice(1)}</option>`).join('')}
+                </select>
+              </td>
+            </tr>`).join('') || '<tr><td colspan="5" style="text-align:center;">No orders for this date.</td></tr>'}
+        </tbody>
+      </table>
+    </div>
     <div class="table-wrap">
       <table>
         <thead><tr><th>Slot</th><th>Dish</th><th>Mode</th><th>Forecast</th><th>Prepared</th><th>Served</th><th>Actual</th><th>Leftover</th><th>Wasted</th><th>Status</th><th>Action</th></tr></thead>
@@ -112,7 +131,18 @@ async function quickUpdatePrepStatus(itemId, prepDate, mealSlot, newStatus) {
     refreshAndRender();
   }
 }
-
+async function updateOrderPrepStatus(menuDate, entryNo, bookingNo, newStatus) {
+  try {
+    const res = await API.request('/api/staff/orders/prep-status', {
+      method: 'PATCH',
+      body: JSON.stringify({ menu_date: menuDate, entry_no: entryNo, booking_no: bookingNo, prep_status: newStatus }),
+    });
+    showToast(res.message, 'success');
+  } catch (err) {
+    showToast(err.message, 'error');
+  }
+  refreshAndRender();
+}
 function openPrepModal(p = null) {
   const items = staffCache.menu_items || [];
   openModal(p ? `Update Prep: ${p.item_name}` : 'Record Meal Preparation Batch', `
