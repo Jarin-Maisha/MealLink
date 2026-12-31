@@ -67,7 +67,7 @@ def manager_overview(
             (SELECT COUNT(*) FROM meal_issues
              WHERE restaurant_id = %s AND resolution_status <> 'resolved') AS open_issues
         """,
-        (rid, month, rid, month, rid, month, rid, month, rid),
+        (rid, month, rid, month, rid, month, rid,),
     )
     if kpis is not None:
         kpis["delivered_revenue"] = compute_restaurant_confirmed_revenue(rid, month)
