@@ -339,10 +339,10 @@ async function renderMgrMenus() {
               <td>${fmtMoney(e.price_on_day)}</td>
               <td>${e.booked_qty} / ${e.available_qty}</td>
               <td>
-                ${e.modify_open
+                ${e.modify_open && e.booking_open
                   ? `<button class="btn btn-outline btn-sm" onclick='openEditMenuEntryModal(${escapeHtml(JSON.stringify(e))})'>Edit</button>`
-                  : '<span class="badge badge-danger">Modify Cutoff Expired</span>'}
-              </td>
+                  : '<span class="badge badge-danger">Cutoff Expired</span>'}
+                  </td>
             </tr>`).join('') || '<tr><td colspan="7" style="text-align:center;">No menu entries for this month.</td></tr>'}
         </tbody>
       </table>
@@ -556,14 +556,13 @@ async function renderMgrSubscriptions() {
     <h3 style="margin-bottom:10px;">Recent Meal Bookings</h3>
     <div class="table-wrap">
       <table>
-        <thead><tr><th>Date</th><th>Slot</th><th>Customer</th><th>Dish</th><th>Qty</th><th>Cost</th><th>Booking Status</th><th>Delivery</th></tr></thead>
+        <thead><tr><th>Date</th><th>Slot</th><th>Customer</th><th>Dish</th><th>Qty</th><th>Cost</th><th>Booking Status</th><th>Preparation</th><th>Delivery</th></tr></thead>
         <tbody>
           ${(bkRes.bookings || []).map((b) => `
             <tr>
               <td>${b.menu_date}</td><td>${b.meal_slot}</td><td>${escapeHtml(b.customer_name)}</td>
               <td><strong>${escapeHtml(b.item_name)}</strong></td><td>${b.quantity}</td><td>${fmtMoney(b.meal_cost)}</td>
-              <td>${statusBadge(b.status)}</td><td>${b.confirmation_status ? statusBadge(b.confirmation_status) : '—'}</td>
-            </tr>`).join('')}
+              <td>${statusBadge(b.plan_status === 'pending' && b.status !== 'cancelled' ? 'pending' : b.status)}</td><td>${statusBadge(b.prep_status)}</td><td>${b.confirmation_status ? statusBadge(b.confirmation_status) : '—'}</td>            </tr>`).join('')}
         </tbody>
       </table>
     </div>
